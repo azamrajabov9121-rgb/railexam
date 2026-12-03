@@ -1,0 +1,5 @@
+{
+  "routes": [
+    { "src": "/(.*)", "dest": "/402.html", "status": 402, "headers": { "Cache-Control": "no-store" } }
+  ]
+}
