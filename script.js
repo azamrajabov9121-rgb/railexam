@@ -2969,22 +2969,114 @@ function syncQuestionsToFile() {
   // Bu funksiya endi ishlatilmaydi, chunki Supabase ishlatilmoqda
   console.log('ℹ️ syncQuestionsToFile: Supabase ishlatilmoqda, backend API kerak emas');
 }
+// ===== EXCEL (.xlsx) EKSPORT =====
+// Tashqi kutubxonasiz haqiqiy .xlsx: ustunlar to'g'ri ajraladi, JSHSHIR matn sifatida (5.15E+13 bo'lib qolmaydi),
+// foiz raqam sifatida, sarlavha qalin va muzlatilgan, filtr qo'yilgan.
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files) { // files: [{name, data:string}] -> Uint8Array (siqilmagan ZIP)
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)];
+    const local = new Uint8Array([...u32(0x04034b50), ...common]);
+    parts.push(local, name, data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), name);
+    offset += local.length + name.length + data.length;
+  }
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
+  const all = [...parts, ...central, end], out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+  let pos = 0; for (const p of all) { out.set(p, pos); pos += p.length; }
+  return out;
+}
+function xlsxEsc(v) {
+  return String(v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function xlsxCol(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; }
+// rows: massiv; katak = qiymat yoki {v, s}. Raqam -> raqamli katak, qolgani matn. s — uslub raqami (styles.xml).
+function buildXlsx(rows, widths, sheetName) {
+  const sheetRows = rows.map((row, ri) => `<row r="${ri + 1}">` + row.map((cell, ci) => {
+    const c = cell && typeof cell === 'object' ? cell : { v: cell };
+    const ref = xlsxCol(ci) + (ri + 1), st = ri === 0 ? 1 : (c.s || 0);
+    if (c.v === null || c.v === undefined || c.v === '') return `<c r="${ref}" s="${st}"/>`;
+    if (typeof c.v === 'number' && isFinite(c.v)) return `<c r="${ref}" s="${st}"><v>${c.v}</v></c>`;
+    return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xlsxEsc(c.v)}</t></is></c>`;
+  }).join('') + '</row>').join('');
+  const lastCol = xlsxCol(rows[0].length - 1);
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${sheetRows}</sheetData>
+<autoFilter ref="A1:${lastCol}${rows.length}"/>
+</worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF15803D"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFDC2626"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const name = xlsxEsc(sheetName).slice(0, 31);
+  return zipStore([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${name}'!$A$1:$${lastCol}$${rows.length}</definedName></definedNames></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet },
+    { name: 'xl/styles.xml', data: styles }
+  ]);
+}
 function exportCSV() {
   if (!S.results.length) { toast('Natijalar yo\'q!', 'var(--amber)'); return; }
   const levelText = { green: 'Toza', amber: 'Ogohlantirish', red: 'Shubhali' };
-  const rows = [['#', 'F.I.Sh', 'JSHSHIR', 'Lavozim', "Yo'nalish", "To'g'ri", "Noto'g'ri", 'Jami', 'Foiz', 'Natija', 'Chiqishlar', 'Qisqa (<2s)', 'Tashqarida jami', 'Eng uzun chiqish', "To'liq ekrandan chiqish", 'Taqiqlangan urinish', 'Shubhali holat', 'Ikkinchi monitor', 'Qoidabuzarlik darajasi', 'Davomiylik', 'Sana'], ...S.results.map((r, i) => {
+  const NA = "ma'lum emas";
+  const head = ['#', 'F.I.Sh', 'JSHSHIR', 'Lavozim', "Yo'nalish", "To'g'ri", "Noto'g'ri", 'Jami', 'Foiz', 'Natija', 'Chiqishlar', 'Qisqa (<2s)', 'Tashqarida jami', 'Eng uzun chiqish', "To'liq ekrandan chiqish", 'Taqiqlangan urinish', 'Shubhali holat', 'Ikkinchi monitor', 'Qoidabuzarlik darajasi', 'Davomiylik', 'Sana'];
+  const num = v => { const n = Number(v); return v === '' || v === null || v === undefined || isNaN(n) ? (v ?? '') : n; };
+  const rows = [head, ...S.results.map((r, i) => {
     const vs = violationSummary(r);
-    const na = vs.legacy ? "ma'lum emas" : null;
-    return [i + 1, r.name, r.jshir || '', r.pos, r.dir, r.correct, r.wrong, r.total, r.pct + '%', r.passed ? "O'tdi" : 'Yiqildi',
-      vs.away, na || vs.short, na || fmtSec(vs.awaySec), na || fmtSec(vs.longest), na || vs.fs, na || vs.blocked, na || vs.suspicious,
-      vs.ext ? 'Ha' : vs.ext === false ? "Yo'q" : '', levelText[vs.level],
-      Math.floor(r.duration / 60) + 'm' + r.duration % 60 + 's', r.date];
+    const L = vs.legacy;
+    const dur = Number(r.duration) || 0;
+    return [i + 1, String(r.name || '').replace(/\s+/g, ' ').trim(), String(r.jshir || ''), String(r.pos || '').replace(/\s+/g, ' ').trim(), r.dir || '',
+      num(r.correct), num(r.wrong), num(r.total), { v: (Number(r.pct) || 0) / 100, s: 2 },
+      { v: r.passed ? "O'tdi" : 'Yiqildi', s: r.passed ? 3 : 4 },
+      vs.away, L ? NA : vs.short, L ? NA : fmtSec(vs.awaySec), L ? NA : fmtSec(vs.longest), L ? NA : vs.fs, L ? NA : vs.blocked, L ? NA : (vs.suspicious || 0),
+      vs.ext ? 'Ha' : vs.ext === false ? "Yo'q" : NA,
+      { v: levelText[vs.level], s: vs.level === 'red' ? 4 : 0 },
+      Math.floor(dur / 60) + 'm ' + (dur % 60) + 's', r.date || ''];
   })];
-  const csv = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const widths = [5, 34, 17, 40, 40, 8, 10, 7, 8, 10, 11, 11, 15, 16, 16, 14, 13, 13, 18, 12, 19];
+  const bytes = buildXlsx(rows, widths, 'Natijalar');
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `railexam_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
-  toast('CSV yuklandi!', 'var(--green)');
+  const a = document.createElement('a'); a.href = url; a.download = `railexam_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Excel fayli yuklandi!', 'var(--green)');
 }
 
 // Yangi yo'nalish qo'shish funksiyalari
