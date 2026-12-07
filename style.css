@@ -823,6 +823,17 @@ body.exam-locked #pg-exam { -webkit-user-select: none; user-select: none; }
 /* Jadvallar keng bo'lsa ham admin qismi ekrandan chiqib ketmaydi — jadval o'z ichida suriladi */
 .admin-main { min-width: 0; }
 .side-backdrop { display: none; }
+.side-close { display: none; }
+@media (max-width: 900px) {
+  .side-close {
+    display: flex; align-items: center; justify-content: center;
+    position: absolute; top: 14px; right: 12px; z-index: 2;
+    width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text2);
+  }
+  .side-close:active { background: var(--surface); color: var(--text); }
+  .side-close .ic { width: 18px; height: 18px; }
+}
 
 @media (max-width: 900px) {
   /* Menyu ochilganda orqa fon qorayadi, unga bosilsa menyu yopiladi */
