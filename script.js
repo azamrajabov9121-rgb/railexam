@@ -1613,7 +1613,7 @@ function showResult(r) {
           <circle cx="66" cy="66" r="54" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dash}" transform="rotate(-90 66 66)"/>
         </svg>
         <div style="position:absolute;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:${color};">${r.pct}%</span>
+          <span style="font-family:'Syne',sans-serif;font-size:${r.pct >= 100 ? 21 : 25}px;font-weight:800;letter-spacing:-.5px;color:${color};">${r.pct}%</span>
           <span style="font-size:11px;color:var(--text3);">ball</span>
         </div>
       </div>
@@ -1749,6 +1749,11 @@ function showAdminLoader(msg) {
     </div>`;
 }
 
+// Telefonda menyu bo'lim tanlangach yoki fonga bosilganda yopiladi
+function closeAdminSidebar() {
+  if (window.innerWidth <= 900) { const sb = $('adminSidebar'); if (sb) sb.classList.remove('open'); }
+}
+
 async function adminTab(tab) {
   // Panelga faqat Supabase Auth orqali kirgan admin (konsoldan showPage chaqirilsa ham)
   if (!window.DB || !(await DB.hasAdminSession().catch(() => false))) {
@@ -1757,6 +1762,7 @@ async function adminTab(tab) {
     return;
   }
   S.adminSection = tab;
+  closeAdminSidebar();
   localStorage.setItem('re_admin_tab', tab);
   ['dash', 'results', 'phase2-results', 'questions', 'phase2'].forEach(x => { const n = $('nav-' + x); if (n) n.classList.remove('active'); });
   const a = $('nav-' + tab); if (a) a.classList.add('active');
@@ -1872,7 +1878,7 @@ function renderDash() {
   const best10 = [...rs].sort((a, b) => b.pct - a.pct || b.correct - a.correct).slice(0, 10);
   const worst10 = [...rs].sort((a, b) => a.pct - b.pct || a.correct - b.correct).slice(0, 10);
   $('adminContent').innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin-bottom:20px;">
+    <div class="dash-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin-bottom:20px;">
       ${[[icon('fileText',26), 'Jami imtihonlar', total, '#1e6fc0', "''"], [icon(`checkCircle`,26), "O'tdi", passed, '#22c55e', "'passed'"], [icon('xCircle',26), 'Yiqildi', failed, '#ef4444', "'failed'"], [icon(`trendUp`,26), "O'rt. ball", avg + '%', '#f59e0b', "'', 'pct-desc'"]].map(([ic, l, v, c, args]) => `
         <div class="stat-card stat-link" style="--c:${c};" role="button" tabindex="0" title="Natijalarni ko'rish"
           onclick="openResultsFiltered(${args})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResultsFiltered(${args});}">
@@ -1881,7 +1887,7 @@ function renderDash() {
           <div style="color:var(--text3);font-size:12px;margin-top:2px;">${l}</div>
         </div>`).join('')}
     </div>
-    <div style="display:grid;grid-template-columns:2fr 1fr;gap:15px;margin-bottom:18px;">
+    <div class="dash-row" style="display:grid;grid-template-columns:2fr 1fr;gap:15px;margin-bottom:18px;">
       <div class="card"><div class="stag">Yo'nalishlar</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:13px;">Natijalar tahlili</h3>
         <div style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
           <table class="tbl"><thead><tr><th>Xo'jalik (Yo'nalish)</th><th style="text-align:center;">Jami</th><th style="text-align:center;">O'tdi</th><th style="text-align:center;">Yiqildi</th></tr></thead><tbody>
@@ -1902,10 +1908,10 @@ function renderDash() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px;">
+    <div class="dash-row" style="display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px;">
       <div class="card"><div class="stag">Reyting</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:11px;color:var(--green);">${icon('trophy')} Top 10 Eng Yaxshi</h3>
         ${best10.length === 0 ? '<p style="color:var(--text3);">Hali natija yo\'q</p>' : `
-        <table class="tbl"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
+        <table class="tbl dash-top"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
         ${best10.map((r, i) => `<tr>
           <td style="color:var(--text3);">${i + 1}</td>
           <td style="font-weight:500;">${r.name}</td>
@@ -1917,7 +1923,7 @@ function renderDash() {
       </div>
       <div class="card"><div class="stag">Reyting</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:11px;color:var(--red);">${icon('trendDown')} Top 10 Eng Yomon</h3>
         ${worst10.length === 0 ? '<p style="color:var(--text3);">Hali natija yo\'q</p>' : `
-        <table class="tbl"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
+        <table class="tbl dash-top"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
         ${worst10.map((r, i) => `<tr>
           <td style="color:var(--text3);">${i + 1}</td>
           <td style="font-weight:500;">${r.name}</td>
@@ -2612,7 +2618,7 @@ function renderQuestions() {
         </select>
         <span style="color:var(--text3);font-size:13px;">Jami: <strong style="color:var(--text);">${total}</strong></span>
       </div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" onclick="showManageDirections()">${icon('folders')} Yo'nalishlar</button>
         <button class="btn btn-secondary btn-sm" onclick="showAddDirection()">+ Yo'nalish qo'shish</button>
         <button class="btn btn-primary btn-sm" onclick="showAddQ(null)">+ Savol qo'shish</button>
@@ -3322,7 +3328,7 @@ function renderAdminPhase2() {
       </div>
     </div>
     <div style="font-size:12px;color:var(--text3);margin-bottom:20px;">Kanvertga kirish uchun "Qo'shish" ni bosing. (Maksimal 7 ta/kanvert)</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:15px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr));gap:15px;">
       ${envHtml}
     </div>
   `;

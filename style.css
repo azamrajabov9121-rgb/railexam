@@ -818,3 +818,48 @@ body.exam-locked #pg-exam { -webkit-user-select: none; user-select: none; }
 .vd-verdict { font-weight: 700; display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
 .vd-red { color: var(--red); }
 .vd-amber { color: var(--amber); }
+
+/* ===== TELEFON MOSLASHUVI ===== */
+/* Jadvallar keng bo'lsa ham admin qismi ekrandan chiqib ketmaydi — jadval o'z ichida suriladi */
+.admin-main { min-width: 0; }
+.side-backdrop { display: none; }
+
+@media (max-width: 900px) {
+  /* Menyu ochilganda orqa fon qorayadi, unga bosilsa menyu yopiladi */
+  .sidebar { z-index: 120; }
+  .sidebar.open ~ .side-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 110;
+    background: rgba(0, 0, 0, .55);
+  }
+}
+
+@media (max-width: 700px) {
+  /* Admin panel */
+  .admin-content { padding: 14px; }
+  .admin-topbar { padding-left: 14px; padding-right: 14px; }
+  #admin-page-title { font-size: 16px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dash-stats { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .dash-stats .stat-card { padding: 14px; }
+  .dash-row { grid-template-columns: 1fr !important; }
+  .dash-top th:nth-child(3), .dash-top td:nth-child(3),
+  .dash-top th:nth-child(4), .dash-top td:nth-child(4) { display: none; }
+  .tbl th, .tbl td { padding: 9px 10px; }
+  .card { min-width: 0; }
+  #adminContent .filter-inp { max-width: calc(100vw - 30px); min-width: 0; }
+
+  /* Oynalar (modal) telefonda ekranga sig'adi va ichida aylantiriladi */
+  .modal-overlay { align-items: flex-start; overflow-y: auto; padding: 10px; }
+  .modal { padding: 18px; max-height: none; }
+  .modal.qmodal { max-height: none; max-width: 100%; }
+
+  /* Ro'yxatdan o'tish: "Ortga" tugmasi ikki qatorga bo'linmaydi */
+  #pg-register button { white-space: nowrap; }
+
+  /* Imtihon: savol raqamlari kichikroq, joy tejaladi */
+  .qnum { width: 30px; height: 30px; font-size: 11px; }
+}
+
+/* Sensorli ekranda klaviatura maslahati kerak emas */
+@media (hover: none) and (pointer: coarse) {
+  #exam-kbd-hint { display: none; }
+}
