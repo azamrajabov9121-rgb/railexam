@@ -3996,7 +3996,7 @@ function repDocxXml(rep) {
     const DW = [2600, 1500, 1300, 1300, 1700, 1700, 1500, 1700];
     body.push(dxPara(dxRun('2. Kunlar kesimida', { b: true, sz: 23 }), { before: 300, after: 100, keep: true }));
     body.push(dxTable(DW,
-      dxRow(['Kun', 'Kelishi kerak', 'Keldi', 'Kelmadi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', 'O‘rtacha ball (1-b.)'].map((h, i) => dxCell(h, DW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
+      dxRow(['Kun', 'Kelishi kerak', 'Keldi', 'Kelmadi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', '1-bosqich o‘rtacha ball'].map((h, i) => dxCell(h, DW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
       stats.byDay.map(d => dxRow([repDateText(d.day, true), d.expected, d.came, d.absent, d.f1, d.f2, d.ok, d.avg1 != null ? d.avg1 + '%' : '-'].map((v, i) => dxCell(v, DW[i], { b: i === 0 })).join(''))).join('')
     ));
   }
@@ -4005,7 +4005,7 @@ function repDocxXml(rep) {
     const XW = [5200, 1300, 1900, 1900, 1500, 1700];
     body.push(dxPara(dxRun(`${sec++}. Xo‘jaliklar kesimida`, { b: true, sz: 23 }), { before: 300, after: 100, keep: true }));
     body.push(dxTable(XW,
-      dxRow(["Xo‘jalik", 'Keldi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', 'O‘rtacha ball (1-b.)'].map((h, i) => dxCell(h, XW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
+      dxRow(["Xo‘jalik", 'Keldi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', '1-bosqich o‘rtacha ball'].map((h, i) => dxCell(h, XW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
       stats.byDept.map(d => dxRow([d.dept, d.came, d.f1, d.f2, d.ok, d.avg1 != null ? d.avg1 + '%' : '-'].map((v, i) => dxCell(v, XW[i], { align: i === 0 ? 'left' : 'center' })).join(''))).join('')
     ));
   }
