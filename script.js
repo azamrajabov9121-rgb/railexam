@@ -1764,14 +1764,15 @@ async function adminTab(tab) {
   S.adminSection = tab;
   closeAdminSidebar();
   localStorage.setItem('re_admin_tab', tab);
-  ['dash', 'results', 'phase2-results', 'questions', 'phase2'].forEach(x => { const n = $('nav-' + x); if (n) n.classList.remove('active'); });
+  ['dash', 'results', 'phase2-results', 'questions', 'phase2', 'report'].forEach(x => { const n = $('nav-' + x); if (n) n.classList.remove('active'); });
   const a = $('nav-' + tab); if (a) a.classList.add('active');
   $('admin-page-title').textContent = {
     dash: 'Dashboard',
     results: 'Birinchi bosqich natijalari',
     'phase2-results': 'Ikkinchi bosqich natijalari',
     questions: '1-Bosqich Savollari',
-    phase2: '2-Bosqich Savollar'
+    phase2: '2-Bosqich Savollar',
+    report: 'Hisobot (Word)'
   }[tab];
 
   // Darhol skeleton ko'rsat
@@ -1854,11 +1855,16 @@ async function adminTab(tab) {
     }
   }
 
+  if (tab === 'report') {
+    try { await repEnsureData(); } catch (err) { console.warn('Hisobot uchun ma\'lumot yuklanmadi:', err); }
+  }
+
   if (tab === 'dash') renderDash();
   else if (tab === 'results') renderResults();
   else if (tab === 'phase2-results') renderPhase2Results();
   else if (tab === 'questions') renderQuestions();
   else if (tab === 'phase2') renderAdminPhase2();
+  else if (tab === 'report') renderReport();
 }
 
 // Dashboard kartalari natijalar bo'limini tegishli filtr bilan ochadi
@@ -3599,3 +3605,453 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch(err => console.warn('Supabase:', err));
   }
 });
+
+// ===== HISOBOT (WORD) =====
+// Admin imtihon kunlarini kiritadi (majburiy); qolgan tahlil — urinishlar soni, 2-bosqich, komissiya
+// xulosasi, kelmaganlar, umumiy ko'rsatkichlar — avtomatik hisoblanadi va .docx faylga chiqariladi.
+const REP_CFG_KEY = 're_report_cfg', REP_EDITS_KEY = 're_report_edits', REP_ABSENT_KEY = 're_report_absent';
+const REP_PASS = 71;
+const REP_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+const REP_BASIS = ["qayta bilim sinovi", "kasbga o‘tish uchun"];
+const REP_REASONS = ['Kelmadi', 'Kasal bo‘lgan', 'Mehnat ta’tilida', 'Xizmat safarida', 'Ishda (Vaxta)'];
+const REP_DEFAULT_TITLE = "Buxoro MTU filiali Kadrlar malakasini oshirish va qayta tayyorlash o‘quv markaziga bilim sinovini topshirish uchun kelishi kerak bo‘lgan xodimlarning bilim sinovi natijalari";
+
+function repLoad(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; } catch (e) { return def; } }
+function repSave(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { toast("Sozlamani saqlab bo'lmadi", 'var(--amber)'); } }
+function repCfg() {
+  if (!S.repCfg) S.repCfg = Object.assign({
+    dates: [], dept: '', title: REP_DEFAULT_TITLE, short: true,
+    signPos: "Kadrlar malakasini oshirish va qayta tayyorlash o‘quv markazi boshlig‘i", signName: ''
+  }, repLoad(REP_CFG_KEY, {}));
+  return S.repCfg;
+}
+function repSaveCfg() { repSave(REP_CFG_KEY, S.repCfg); }
+
+// Natija sanasi -> 'YYYY-MM-DD' (mahalliy vaqt bo'yicha)
+function repDayKey(r) {
+  let d = r.iso ? new Date(r.iso) : null;
+  if (!d || isNaN(d)) {
+    const s = String(r.date || '');
+    let m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return '';
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function repTime(r) { const d = r.iso ? new Date(r.iso) : null; return d && !isNaN(d) ? d.getTime() : 0; }
+function repDateText(key, withYear) {
+  const [y, m, d] = key.split('-').map(Number);
+  return `${d}-${REP_MONTHS[m - 1]}` + (withYear ? ` ${y}-yil` : '');
+}
+function repDatesPhrase(dates) {
+  const ds = [...dates].sort(), years = [...new Set(ds.map(k => k.slice(0, 4)))];
+  const one = years.length === 1;
+  const parts = ds.map(k => repDateText(k, !one));
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' va ' + parts[parts.length - 1] : parts[0];
+  return (one ? `${years[0]}-yilning ` : '') + list + (ds.length > 1 ? ' kunlari' : ' kuni');
+}
+
+// "Keldiyorov Yusufbek Shuhrat o'g'li" -> "Yu.Keldiyorov"
+function repShortName(full) {
+  const p = String(full || '').replace(/\s+/g, ' ').trim().split(' ');
+  if (p.length < 2) return p[0] || '—';
+  const fn = p[1];
+  const two = /^(sh|ch|yu|ya|yo|ng)/i.test(fn) ? 2 : /^[og]['‘’`ʻ]/i.test(fn) ? 2 : 1;
+  let ini = fn.slice(0, two).replace(/['`’ʻ]/, '‘');
+  ini = ini.charAt(0).toUpperCase() + ini.slice(1).toLowerCase();
+  return `${ini}.${p[0]}`;
+}
+// "Qiziltepo bekati poyezd tuzuvchisi" -> ["Qiziltepo", "poyezd tuzuvchisi"]
+function repSplitPos(pos) {
+  const s = String(pos || '').replace(/\s+/g, ' ').trim();
+  const m = s.match(/^(.+?)\s+(bekati|stansiyasi|stantsiyasi|станцияси|бекати|станции)\s*(.*)$/i);
+  if (m) return [m[1].trim(), m[3].trim() || s];
+  return ['', s];
+}
+function repNormJ(j) { return String(j || '').replace(/\D/g, ''); }
+
+// Hisobot qatorlari va tahlil
+function repBuild() {
+  const cfg = repCfg();
+  const dates = new Set(cfg.dates);
+  const edits = repLoad(REP_EDITS_KEY, {});
+  const p2map = {};
+  (S.phase2ResultsList || []).forEach(p => { if (p.first_stage_result_id != null) p2map[p.first_stage_result_id] = p; });
+  // Urinishlar soni: shu xodimning shu natijagacha bo'lgan barcha 1-bosqich imtihonlari
+  const byJ = {};
+  S.results.forEach(r => { const j = repNormJ(r.jshir) || ('n:' + r.name); (byJ[j] = byJ[j] || []).push(r); });
+  Object.values(byJ).forEach(list => list.sort((a, b) => repTime(a) - repTime(b) || a.id - b.id).forEach((r, i) => { r._attempt = i + 1; }));
+
+  const rows = S.results
+    .filter(r => dates.has(repDayKey(r)) && (!cfg.dept || normDeptName(r.dir) === normDeptName(cfg.dept)))
+    .sort((a, b) => repDayKey(a).localeCompare(repDayKey(b)) || repTime(a) - repTime(b) || a.id - b.id)
+    .map(r => {
+      const e = edits[r.id] || {};
+      const [st, ps] = repSplitPos(r.pos);
+      const p2 = p2map[r.id];
+      const needP2 = hasPhase2(r.dir);
+      let verdict, vcls;
+      if (!r.passed) { verdict = 'O‘ta olmadi'; vcls = 'red'; }
+      else if (!needP2) { verdict = 'Topshirdi'; vcls = 'green'; }
+      else if (!p2) { verdict = '2-bosqich kutilmoqda'; vcls = 'wait'; }
+      else if (p2.passed) { verdict = 'Topshirdi'; vcls = 'green'; }
+      else { verdict = 'Topshira olmadi'; vcls = 'blue'; }
+      const vs = violationSummary(r);
+      return {
+        id: r.id, day: repDayKey(r), r, absent: false,
+        name: cfg.short ? repShortName(r.name) : String(r.name || '').replace(/\s+/g, ' ').trim(),
+        fullName: r.name,
+        st: e.st != null ? e.st : st, pos: e.pos != null ? e.pos : ps,
+        basis: e.basis || REP_BASIS[0], izoh: e.izoh || '',
+        attempt: r._attempt, p1: r.pct, needP2,
+        bilet: r.passed && p2 && p2.envelope ? p2.envelope : null,
+        p2: r.passed && p2 ? p2.percentage : null,
+        verdict, vcls, viol: vs.level
+      };
+    });
+  const absent = repLoad(REP_ABSENT_KEY, []).map((a, idx) => ({ ...a, idx })).filter(a => dates.has(a.day)).map(a => ({
+    id: 'a' + a.idx, idx: a.idx, day: a.day, absent: true,
+    name: cfg.short ? repShortName(a.name) : a.name, fullName: a.name,
+    st: a.st || '', pos: a.pos || '', basis: a.basis || REP_BASIS[0], izoh: a.reason || 'Kelmadi',
+    verdict: '-', vcls: 'none'
+  }));
+  const all = [...rows, ...absent].sort((a, b) => a.day.localeCompare(b.day) || (a.absent - b.absent));
+
+  const came = rows.length;
+  const f1 = rows.filter(x => x.vcls === 'red').length;
+  const f2 = rows.filter(x => x.vcls === 'blue').length;
+  const ok = rows.filter(x => x.vcls === 'green').length;
+  const wait = rows.filter(x => x.vcls === 'wait').length;
+  const avg = list => list.length ? Math.round(list.reduce((s, v) => s + v, 0) / list.length) : null;
+  const stats = {
+    expected: came + absent.length, came, absent: absent.length, f1, f2, ok, wait,
+    avg1: avg(rows.map(x => x.p1)), avg2: avg(rows.filter(x => x.p2 != null).map(x => x.p2)),
+    p1pass: rows.filter(x => x.r.passed).length,
+    passRate: came ? Math.round(ok / came * 100) : 0,
+    repeaters: Object.values(rows.filter(x => x.attempt >= 3).reduce((m, x) => { const k = repNormJ(x.r.jshir) || x.name; if (!m[k] || m[k].attempt < x.attempt) m[k] = x; return m; }, {})),
+    suspicious: rows.filter(x => x.viol === 'red'),
+    byDay: [...dates].sort().map(d => {
+      const rs = rows.filter(x => x.day === d), ab = absent.filter(x => x.day === d);
+      return { day: d, expected: rs.length + ab.length, came: rs.length, absent: ab.length,
+        f1: rs.filter(x => x.vcls === 'red').length, f2: rs.filter(x => x.vcls === 'blue').length,
+        ok: rs.filter(x => x.vcls === 'green').length, wait: rs.filter(x => x.vcls === 'wait').length, avg1: avg(rs.map(x => x.p1)) };
+    }),
+    byDept: Object.entries(rows.reduce((m, x) => { const k = x.r.dir || '—'; (m[k] = m[k] || []).push(x); return m; }, {})).map(([k, rs]) => ({
+      dept: k, came: rs.length, f1: rs.filter(x => x.vcls === 'red').length, f2: rs.filter(x => x.vcls === 'blue').length,
+      ok: rs.filter(x => x.vcls === 'green').length, wait: rs.filter(x => x.vcls === 'wait').length, avg1: avg(rs.map(x => x.p1))
+    })).sort((a, b) => b.came - a.came)
+  };
+  return { cfg, all, rows, absent, stats };
+}
+
+async function repEnsureData() {
+  if (window.loadResultsFromSupabase && !S.resultsLoaded) {
+    const d = await loadResultsFromSupabase();
+    if (d && d.success && d.data) { S.results = d.data; S.resultsLoaded = true; }
+  }
+  if (window.loadPhase2ResultsFromSupabase) {
+    const p = await loadPhase2ResultsFromSupabase();
+    if (p && p.success && p.data) S.phase2ResultsList = p.data;
+  }
+}
+
+function renderReport() {
+  const { cfg, all, stats } = repBuild();
+  const depts = [...new Set(S.results.map(r => r.dir).filter(Boolean))].sort();
+  const vstyle = {
+    red: 'background:#c00000;color:#fff;', green: 'background:#00b050;color:#fff;', blue: 'background:#00b0f0;color:#fff;',
+    wait: 'background:rgba(148,163,184,.15);color:var(--text2);', none: 'color:var(--text3);'
+  };
+  const tile = (v, l, c) => `<div class="stat-card" style="padding:13px;"><div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:${c};">${v}</div><div style="color:var(--text3);font-size:11.5px;margin-top:2px;">${l}</div></div>`;
+  const noDates = !cfg.dates.length;
+  let lastDay = '';
+  $('adminContent').innerHTML = `
+  <div class="card" style="margin-bottom:14px;">
+    <div class="stag">1-qadam</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Imtihon kunlari <span style="color:var(--red);">*</span></h3>
+    <p style="color:var(--text3);font-size:12.5px;margin-bottom:12px;">Xodimlar kelishi kerak bo'lgan kunlarni kiriting. Hisobot faqat shu kunlardagi natijalardan tuziladi.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+      ${cfg.dates.slice().sort().map(d => `<span class="badge" style="background:rgba(30,111,192,.15);color:var(--blue-light);border:1px solid rgba(30,111,192,.35);padding:6px 10px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">${icon('calendar', 14)} ${repDateText(d, true)}
+        <button onclick="repRemoveDate('${d}')" title="Olib tashlash" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;display:flex;">${icon('x', 14)}</button></span>`).join('')}
+      ${noDates ? `<span style="color:var(--amber);font-size:13px;">${icon('alert', 14)} Kamida bitta kun kiritilishi shart</span>` : ''}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="date" id="rep-date" class="filter-inp" style="padding:8px 10px;">
+      <button class="btn btn-primary btn-sm" onclick="repAddDate()">+ Kun qo'shish</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="stag">2-qadam</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:12px;">Hisobot sozlamalari</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;">
+      <div><label class="lbl">Xo'jalik</label>
+        <select class="inp" onchange="repCfg().dept=this.value;repSaveCfg();renderReport();">
+          <option value="">— Barcha xo'jaliklar —</option>
+          ${depts.map(d => `<option value="${escHtml(d)}" ${cfg.dept === d ? 'selected' : ''}>${escHtml(d)}</option>`).join('')}
+        </select></div>
+      <div><label class="lbl">F.I.Sh ko'rinishi</label>
+        <select class="inp" onchange="repCfg().short=this.value==='1';repSaveCfg();renderReport();">
+          <option value="1" ${cfg.short ? 'selected' : ''}>Qisqa (Yu.Keldiyorov)</option>
+          <option value="0" ${!cfg.short ? 'selected' : ''}>To'liq ism-sharif</option>
+        </select></div>
+      <div><label class="lbl">Imzolovchi lavozimi</label>
+        <input class="inp" value="${escHtml(cfg.signPos)}" onchange="repCfg().signPos=this.value;repSaveCfg();"></div>
+      <div><label class="lbl">Imzolovchi F.I.Sh</label>
+        <input class="inp" value="${escHtml(cfg.signName)}" placeholder="Masalan: U.A.Gaffarov" onchange="repCfg().signName=this.value;repSaveCfg();"></div>
+    </div>
+    <label class="lbl" style="margin-top:12px;">Sarlavha (sanalardan keyingi qism)</label>
+    <textarea class="inp" rows="2" onchange="repCfg().title=this.value;repSaveCfg();">${escHtml(cfg.title)}</textarea>
+  </div>
+
+  ${noDates ? '' : `
+  <div class="card" style="margin-bottom:14px;">
+    <div class="stag">Tahlil</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:12px;">Umumiy ko'rsatkichlar</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
+      ${tile(stats.expected, 'Kelishi kerak edi', 'var(--text)')}
+      ${tile(stats.came, 'Imtihonga keldi', 'var(--blue-light)')}
+      ${tile(stats.absent, 'Kelmadi', 'var(--amber)')}
+      ${tile(stats.ok, 'Topshirdi', 'var(--green)')}
+      ${tile(stats.f1, '1-bosqichdan o‘ta olmadi', 'var(--red)')}
+      ${tile(stats.f2, '2-bosqichdan o‘ta olmadi', '#38bdf8')}
+      ${stats.wait ? tile(stats.wait, '2-bosqich kutilmoqda', 'var(--text2)') : ''}
+      ${tile(stats.avg1 != null ? stats.avg1 + '%' : '—', "1-bosqich o'rtacha ball", 'var(--text)')}
+      ${tile(stats.avg2 != null ? stats.avg2 + '%' : '—', "2-bosqich o'rtacha ball", 'var(--text)')}
+      ${tile(stats.passRate + '%', "Kelganlardan topshirganlar", 'var(--green)')}
+    </div>
+    ${stats.wait ? `<p style="color:var(--amber);font-size:12.5px;margin-bottom:6px;">${icon('alert', 14)} ${stats.wait} nafar xodim 1-bosqichdan o'tgan, lekin 2-bosqich natijasi hali kiritilmagan. Hisobotdan oldin "Ikkinchi bosqich natijalari" bo'limida kiriting.</p>` : ''}
+    ${stats.suspicious.length ? `<p style="color:var(--red);font-size:12.5px;margin-bottom:6px;">${icon('alert', 14)} Shubhali qoidabuzarlik: ${stats.suspicious.map(x => escHtml(x.name)).join(', ')}</p>` : ''}
+    ${stats.repeaters.length ? `<p style="color:var(--text3);font-size:12.5px;">3 va undan ko'p marta topshirganlar: ${stats.repeaters.map(x => `${escHtml(x.name)} (${x.attempt}-marta)`).join(', ')}</p>` : ''}
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="stag">3-qadam · ixtiyoriy</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Kelmagan xodimlar</h3>
+    <p style="color:var(--text3);font-size:12.5px;margin-bottom:12px;">Imtihonga chaqirilgan, lekin kelmagan xodimlarni qo'shing — ular hisobotda "Izoh" ustunida sababi bilan chiqadi.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;align-items:end;">
+      <div><label class="lbl">Kun</label><select class="inp" id="ab-day">${cfg.dates.slice().sort().map(d => `<option value="${d}">${repDateText(d, false)}</option>`).join('')}</select></div>
+      <div><label class="lbl">F.I.Sh</label><input class="inp" id="ab-name" placeholder="Keldiyorov Yusufbek"></div>
+      <div><label class="lbl">Stansiya</label><input class="inp" id="ab-st" placeholder="Marjonbuloq"></div>
+      <div><label class="lbl">Lavozim</label><input class="inp" id="ab-pos" placeholder="bekat navbatchisi"></div>
+      <div><label class="lbl">Asos</label><select class="inp" id="ab-basis">${REP_BASIS.map(b => `<option>${b}</option>`).join('')}</select></div>
+      <div><label class="lbl">Sabab</label><input class="inp" id="ab-reason" list="ab-reasons" value="Kelmadi"><datalist id="ab-reasons">${REP_REASONS.map(x => `<option value="${x}">`).join('')}</datalist></div>
+      <button class="btn btn-primary btn-sm" style="height:40px;" onclick="repAddAbsent()">+ Qo'shish</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;padding:0;overflow:hidden;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:16px 18px;">
+      <div><div class="stag">Ko'rib chiqish</div>
+        <h3 style="font-family:'Syne',sans-serif;font-weight:700;">Hisobot jadvali <span style="color:var(--text3);font-weight:500;font-size:13px;">(${all.length} qator)</span></h3>
+        <p style="color:var(--text3);font-size:12px;margin-top:3px;">Stansiya, lavozim, asos va izohni shu yerda tuzatsangiz, Word faylga ham tushadi.</p></div>
+      <button class="btn btn-primary" onclick="repDownloadDocx()">${icon('download')} Word yuklab olish</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="tbl rep-tbl"><thead><tr><th>T/r</th><th>F.I.Sh</th><th>Stansiya</th><th>Lavozim</th><th>Asos</th><th>Marta</th><th>1-bosq.</th><th>Bilet</th><th>2-bosq.</th><th>Xulosa</th><th>Izoh</th><th></th></tr></thead>
+      <tbody>${all.length ? all.map((x, i) => {
+        const head = x.day !== lastDay ? (lastDay = x.day, `<tr><td colspan="12" style="background:rgba(30,111,192,.08);color:var(--blue-light);font-weight:700;font-size:12px;">${icon('calendar', 13)} ${repDateText(x.day, true)}</td></tr>`) : '';
+        const key = x.absent ? `a:${x.idx}` : `r:${x.id}`;
+        return head + `<tr>
+          <td style="color:var(--text3);">${i + 1}</td>
+          <td style="font-weight:600;white-space:nowrap;" title="${escHtml(x.fullName)}">${escHtml(x.name)}</td>
+          <td><input class="rep-in" value="${escHtml(x.st)}" onchange="repEdit('${key}','st',this.value)"></td>
+          <td><input class="rep-in" style="min-width:190px;" value="${escHtml(x.pos)}" onchange="repEdit('${key}','pos',this.value)"></td>
+          <td><select class="rep-in" style="min-width:160px;" onchange="repEdit('${key}','basis',this.value)">${REP_BASIS.map(b => `<option ${x.basis === b ? 'selected' : ''}>${b}</option>`).join('')}</select></td>
+          <td style="text-align:center;white-space:nowrap;">${x.absent ? '-' : x.attempt + '-marta'}</td>
+          <td style="text-align:center;font-weight:700;color:${x.absent ? 'var(--text3)' : x.p1 >= REP_PASS ? 'var(--green)' : 'var(--red)'};">${x.absent ? '-' : x.p1}</td>
+          <td style="text-align:center;">${x.bilet || '-'}</td>
+          <td style="text-align:center;font-weight:700;">${x.p2 != null ? x.p2 : '-'}</td>
+          <td><span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11.5px;font-weight:700;white-space:nowrap;${vstyle[x.vcls]}">${x.verdict}</span></td>
+          <td><input class="rep-in" value="${escHtml(x.izoh)}" placeholder="—" onchange="repEdit('${key}','izoh',this.value)"></td>
+          <td>${x.absent ? `<button class="btn btn-sm" onclick="repRemoveAbsent(${x.idx})" title="O'chirish" style="padding:4px 8px;background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2);">${icon('trash')}</button>` : ''}</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:24px;">Tanlangan kunlarda imtihon natijasi topilmadi</td></tr>`}</tbody></table>
+    </div>
+  </div>`}`;
+}
+
+function repAddDate() {
+  const v = $('rep-date') && $('rep-date').value;
+  if (!v) { toast('Sanani tanlang', 'var(--amber)'); return; }
+  const cfg = repCfg();
+  if (!cfg.dates.includes(v)) cfg.dates.push(v);
+  repSaveCfg(); renderReport();
+}
+function repRemoveDate(d) { const cfg = repCfg(); cfg.dates = cfg.dates.filter(x => x !== d); repSaveCfg(); renderReport(); }
+function repEdit(key, field, val) {
+  const [kind, id] = key.split(':');
+  if (kind === 'r') {
+    const edits = repLoad(REP_EDITS_KEY, {});
+    edits[id] = Object.assign(edits[id] || {}, { [field]: val });
+    repSave(REP_EDITS_KEY, edits);
+  } else {
+    const list = repLoad(REP_ABSENT_KEY, []);
+    if (!list[+id]) return;
+    if (field === 'izoh') list[+id].reason = val; else list[+id][field] = val;
+    repSave(REP_ABSENT_KEY, list);
+  }
+}
+function repAddAbsent() {
+  const name = $('ab-name').value.replace(/\s+/g, ' ').trim();
+  if (!name) { toast("F.I.Sh ni kiriting", 'var(--amber)'); return; }
+  const list = repLoad(REP_ABSENT_KEY, []);
+  list.push({ day: $('ab-day').value, name, st: $('ab-st').value.trim(), pos: $('ab-pos').value.trim(), basis: $('ab-basis').value, reason: $('ab-reason').value.trim() || 'Kelmadi' });
+  repSave(REP_ABSENT_KEY, list);
+  renderReport();
+  toast("Qo'shildi", 'var(--green)');
+}
+function repRemoveAbsent(idx) {
+  if (!confirm("Bu xodimni kelmaganlar ro'yxatidan o'chirasizmi?")) return;
+  const list = repLoad(REP_ABSENT_KEY, []);
+  list.splice(idx, 1);
+  repSave(REP_ABSENT_KEY, list);
+  renderReport();
+}
+
+// ---- Word (.docx) ----
+function dxEsc(v) { return xlsxEsc(v == null ? '' : v); }
+function dxRun(text, o = {}) {
+  const pr = `<w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.u ? '<w:u w:val="single"/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 22}"/><w:szCs w:val="${o.sz || 22}"/></w:rPr>`;
+  return String(text).split('\n').map((t, i) => (i ? `<w:r>${pr}<w:br/></w:r>` : '') + `<w:r>${pr}<w:t xml:space="preserve">${dxEsc(t)}</w:t></w:r>`).join('');
+}
+function dxPara(runs, o = {}) {
+  return `<w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 0 : o.after}" w:line="${o.line || 240}" w:lineRule="auto"/>${o.ind ? `<w:ind w:left="${o.ind}"/>` : ''}<w:jc w:val="${o.align || 'left'}"/></w:pPr>${runs}</w:p>`;
+}
+function dxCell(text, w, o = {}) {
+  return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>` +
+    dxPara(dxRun(text, { b: o.b, color: o.color, sz: o.sz || 20 }), { align: o.align || 'center' }) + `</w:tc>`;
+}
+function dxTable(widths, rowsXml) {
+  const total = widths.reduce((s, w) => s + w, 0);
+  const bd = s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(bd).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+    `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rowsXml}</w:tbl>`;
+}
+function dxRow(cells, o = {}) { return `<w:tr><w:trPr><w:cantSplit/>${o.header ? '<w:tblHeader/>' : ''}<w:trHeight w:val="${o.h || 280}"/></w:trPr>${cells}</w:tr>`; }
+
+function repDocxXml(rep) {
+  const { cfg, all, stats } = rep;
+  const fills = { red: ['C00000', 'FFFFFF'], green: ['00B050', 'FFFFFF'], blue: ['00B0F0', '000000'], wait: ['D9D9D9', '000000'] };
+  const W = [560, 2050, 1700, 2150, 1650, 1250, 1050, 900, 1050, 1550, 1450];
+  const head = ['T/r', 'F.I.SH.', 'Stansiya nomi', 'Lavozimi', 'Nima asosida imtihon olingan', 'Nechanchi marta ishtirok etgan', '1-Bosqich natijasi %', 'Bilet raqami', '2-Bosqich natijasi %', 'Komissiya xulosasi', 'Izoh'];
+  let rowsXml = dxRow(head.map((h, i) => dxCell(h, W[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true, h: 700 });
+  let lastDay = '', n = 0;
+  const multiDay = cfg.dates.length > 1;
+  all.forEach(x => {
+    if (multiDay && x.day !== lastDay) {
+      lastDay = x.day;
+      rowsXml += dxRow(dxCell(repDateText(x.day, true) + ' kuni', W.reduce((s, w) => s + w, 0), { span: W.length, b: true, fill: 'DEEAF6', align: 'left' }));
+    }
+    n++;
+    const f = fills[x.vcls];
+    const izohFill = x.absent ? 'FFC000' : null;
+    rowsXml += dxRow([
+      dxCell(n, W[0]), dxCell(x.name, W[1], { b: true }), dxCell(x.st || '-', W[2], { b: true }), dxCell(x.pos || '-', W[3]), dxCell(x.basis, W[4]),
+      dxCell(x.absent ? '-' : x.attempt + '-marta', W[5]), dxCell(x.absent ? '-' : x.p1, W[6]), dxCell(x.bilet || '-', W[7]), dxCell(x.p2 != null ? x.p2 : '-', W[8]),
+      dxCell(x.verdict, W[9], f ? { b: true, fill: f[0], color: f[1] } : {}),
+      dxCell(x.izoh || '', W[10], izohFill ? { b: true, fill: izohFill } : {})
+    ].join(''), { h: 400 });
+  });
+  const body = [];
+  body.push(dxPara(dxRun(`${repDatesPhrase(cfg.dates)} ${cfg.title}.`, { b: true, sz: 24 }), { align: 'center', after: 200 }));
+  body.push(dxTable(W, rowsXml));
+  // Izoh (rasmdagi kabi qisqa xulosa)
+  const ind = 1400;
+  body.push(dxPara(dxRun('Izoh:', { b: true, sz: 22 }), { before: 240, after: 60 }));
+  [
+    `1-bosqichdan – ${stats.f1} nafar xodim o‘ta olmadi.`,
+    `2-bosqichdan – ${stats.f2} nafar xodim o‘ta olmadi.`,
+    `Imtihonga kelmaganlar – ${stats.absent} nafar xodim.`,
+    `Imtihondan o‘tganlar – ${stats.ok} nafar xodim.`,
+    ...(stats.wait ? [`2-bosqich natijasi kutilmoqda – ${stats.wait} nafar xodim.`] : [])
+  ].forEach(t => body.push(dxPara(dxRun(t, { b: true, sz: 22 }), { ind })));
+  // Imzo
+  const signXml = before => `<w:p><w:pPr><w:keepLines/><w:spacing w:before="${before}" w:after="0"/><w:tabs><w:tab w:val="right" w:pos="15200"/></w:tabs></w:pPr>${dxRun(cfg.signPos || '', { b: true, sz: 22 })}<w:r><w:rPr><w:b/><w:sz w:val="22"/></w:rPr><w:tab/><w:t xml:space="preserve">${dxEsc(cfg.signName || '_______________')}</w:t></w:r></w:p>`;
+  body.push(signXml(480));
+
+  // 2-sahifa: tahliliy ma'lumot
+  body.push(`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`);
+  body.push(dxPara(dxRun('Bilim sinovi natijalari bo‘yicha tahliliy ma’lumot', { b: true, sz: 26 }), { align: 'center', after: 80 }));
+  body.push(dxPara(dxRun(repDatesPhrase(cfg.dates) + (cfg.dept ? ` · ${cfg.dept}` : ''), { i: true, sz: 22 }), { align: 'center', after: 240 }));
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+  const SW = [6200, 2200, 2200];
+  const sRow = (l, v, p, o = {}) => dxRow(dxCell(l, SW[0], { align: 'left', b: o.b }) + dxCell(v, SW[1], { b: true }) + dxCell(p, SW[2]));
+  body.push(dxPara(dxRun('1. Umumiy ko‘rsatkichlar', { b: true, sz: 23 }), { after: 100, keep: true }));
+  body.push(dxTable(SW,
+    dxRow(dxCell("Ko‘rsatkich", SW[0], { b: true, fill: 'F2F2F2' }) + dxCell('Soni', SW[1], { b: true, fill: 'F2F2F2' }) + dxCell('Ulushi', SW[2], { b: true, fill: 'F2F2F2' }), { header: true }) +
+    sRow('Imtihonga kelishi kerak bo‘lgan xodimlar', stats.expected, '100%', { b: true }) +
+    sRow('Imtihonga kelganlar', stats.came, pct(stats.came, stats.expected)) +
+    sRow('Imtihonga kelmaganlar', stats.absent, pct(stats.absent, stats.expected)) +
+    sRow('1-bosqichdan o‘ta olmaganlar', stats.f1, pct(stats.f1, stats.came)) +
+    sRow('2-bosqichdan o‘ta olmaganlar', stats.f2, pct(stats.f2, stats.came)) +
+    (stats.wait ? sRow('2-bosqich natijasi kutilayotganlar', stats.wait, pct(stats.wait, stats.came)) : '') +
+    sRow('Imtihondan to‘liq o‘tganlar', stats.ok, pct(stats.ok, stats.came), { b: true }) +
+    sRow('1-bosqich o‘rtacha natijasi', stats.avg1 != null ? stats.avg1 + '%' : '-', '') +
+    sRow('2-bosqich o‘rtacha natijasi', stats.avg2 != null ? stats.avg2 + '%' : '-', '')
+  ));
+  if (stats.byDay.length > 1) {
+    const DW = [2600, 1500, 1300, 1300, 1700, 1700, 1500, 1700];
+    body.push(dxPara(dxRun('2. Kunlar kesimida', { b: true, sz: 23 }), { before: 300, after: 100, keep: true }));
+    body.push(dxTable(DW,
+      dxRow(['Kun', 'Kelishi kerak', 'Keldi', 'Kelmadi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', 'O‘rtacha ball (1-b.)'].map((h, i) => dxCell(h, DW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
+      stats.byDay.map(d => dxRow([repDateText(d.day, true), d.expected, d.came, d.absent, d.f1, d.f2, d.ok, d.avg1 != null ? d.avg1 + '%' : '-'].map((v, i) => dxCell(v, DW[i], { b: i === 0 })).join(''))).join('')
+    ));
+  }
+  let sec = stats.byDay.length > 1 ? 3 : 2;
+  if (stats.byDept.length) {
+    const XW = [5200, 1300, 1900, 1900, 1500, 1700];
+    body.push(dxPara(dxRun(`${sec++}. Xo‘jaliklar kesimida`, { b: true, sz: 23 }), { before: 300, after: 100, keep: true }));
+    body.push(dxTable(XW,
+      dxRow(["Xo‘jalik", 'Keldi', '1-bosqichdan o‘ta olmadi', '2-bosqichdan o‘ta olmadi', 'Topshirdi', 'O‘rtacha ball (1-b.)'].map((h, i) => dxCell(h, XW[i], { b: true, fill: 'F2F2F2' })).join(''), { header: true }) +
+      stats.byDept.map(d => dxRow([d.dept, d.came, d.f1, d.f2, d.ok, d.avg1 != null ? d.avg1 + '%' : '-'].map((v, i) => dxCell(v, XW[i], { align: i === 0 ? 'left' : 'center' })).join(''))).join('')
+    ));
+  }
+  const notes = [];
+  if (stats.repeaters.length) notes.push(`Bilim sinovini 3 va undan ortiq marta topshirgan xodimlar (${stats.repeaters.length} nafar): ` + stats.repeaters.map(x => `${x.name} (${x.attempt}-marta, ${x.p1}%)`).join(', ') + '.');
+  const nearMiss = all.filter(x => !x.absent && x.vcls === 'blue' && x.p2 != null && x.p2 >= REP_PASS - 5);
+  if (nearMiss.length) notes.push(`2-bosqichda o‘tish baliga (${REP_PASS}%) yaqin natija ko‘rsatganlar: ` + nearMiss.map(x => `${x.name} (${x.p2}%)`).join(', ') + '.');
+  const strongFail = all.filter(x => !x.absent && x.vcls === 'red' && x.p1 < 50);
+  if (strongFail.length) notes.push(`1-bosqichda 50% dan past natija ko‘rsatganlar (qo‘shimcha tayyorgarlik tavsiya etiladi): ` + strongFail.map(x => `${x.name} (${x.p1}%)`).join(', ') + '.');
+  if (stats.suspicious.length) notes.push(`Imtihon davomida shubhali qoidabuzarlik qayd etilganlar: ` + stats.suspicious.map(x => x.name).join(', ') + '.');
+  if (stats.wait) notes.push(`1-bosqichdan o‘tib, 2-bosqich natijasi hali kiritilmaganlar: ` + all.filter(x => x.vcls === 'wait').map(x => x.name).join(', ') + '.');
+  if (stats.absent) {
+    const reasons = all.filter(x => x.absent).reduce((m, x) => { m[x.izoh] = (m[x.izoh] || 0) + 1; return m; }, {});
+    notes.push(`Imtihonga kelmaganlar sababi: ` + Object.entries(reasons).map(([k, v]) => `${k.toLowerCase()} – ${v} nafar`).join(', ') + '.');
+  }
+  if (notes.length) {
+    body.push(dxPara(dxRun(`${sec}. Xulosa va e’tiborga olinadigan holatlar`, { b: true, sz: 23 }), { before: 300, after: 100, keep: true }));
+    notes.forEach((t, i) => body.push(dxPara(dxRun(`${i + 1}) ${t}`, { sz: 22 }), { after: 60, align: 'both', keep: i === notes.length - 1 })));
+  }
+  body.push(signXml(240));
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+}
+
+function repDownloadDocx() {
+  const rep = repBuild();
+  if (!rep.cfg.dates.length) { toast('Avval imtihon kunlarini kiriting', 'var(--amber)'); return; }
+  if (!rep.all.length) { toast("Tanlangan kunlarda hisobot uchun ma'lumot yo'q", 'var(--amber)'); return; }
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="uz-Latn-UZ"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const bytes = zipStore([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
+    { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'word/document.xml', data: repDocxXml(rep) },
+    { name: 'word/styles.xml', data: styles }
+  ]);
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const url = URL.createObjectURL(blob);
+  const first = rep.cfg.dates.slice().sort()[0];
+  const a = document.createElement('a'); a.href = url; a.download = `Bilim_sinovi_hisoboti_${first}.docx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Word hisobot yuklandi!', 'var(--green)');
+}

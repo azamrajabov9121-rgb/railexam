@@ -874,3 +874,14 @@ body.exam-locked #pg-exam { -webkit-user-select: none; user-select: none; }
 @media (hover: none) and (pointer: coarse) {
   #exam-kbd-hint { display: none; }
 }
+
+/* ===== HISOBOT ===== */
+.rep-in {
+  width: 100%; min-width: 90px; background: transparent; border: 1px solid transparent; border-radius: 6px;
+  color: var(--text); font: inherit; font-size: 12.5px; padding: 5px 7px; transition: border .2s, background .2s;
+}
+.rep-in:hover { border-color: var(--border); }
+.rep-in:focus { outline: none; border-color: var(--blue); background: var(--surface2); }
+select.rep-in option { background: var(--bg2); color: var(--text); }
+.rep-tbl td { padding: 6px 8px; font-size: 12.5px; }
+.rep-tbl th { padding: 9px 8px; white-space: nowrap; }

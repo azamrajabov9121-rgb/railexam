@@ -100,6 +100,7 @@ async function loadResultsFromSupabase() {
         violations: r.violations || null,
         duration: r.duration_seconds,
         date: new Date(r.exam_date).toLocaleString('uz-UZ'),
+        iso: r.exam_date,
         detailed: []       // ro'yxatda kerak emas — batafsil ko'rishda yuklanadi
       }));
 
@@ -170,6 +171,7 @@ async function loadFullResultFromSupabase(id) {
           correct: r.correct_answers, wrong: r.wrong_answers, pct: r.percentage,
           passed: r.passed, tabs: r.tab_switches, violations: r.violations || null, duration: r.duration_seconds,
           date: new Date(r.exam_date).toLocaleString('uz-UZ'),
+        iso: r.exam_date,
           detailed: r.detailed_answers || []
         }
       };
