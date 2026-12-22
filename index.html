@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RailExam — Temir Yo'l Imtihon Tizimi</title>
   <link
-    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=Inter:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Supabase Client Library -->
@@ -172,6 +172,11 @@
       <g id="ic-arrowCircle" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8.2 15.8 12 12 15.8M8.2 12h7.6"/></g>
       <g id="ic-train" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="12.5" rx="2.5"/><path d="M4.5 10.5h15"/><path d="M12 3v7.5"/><path d="M8 18.5l-2.5 3M16 18.5l2.5 3"/><path d="M6.5 15.5h11"/><path d="M8.6 13h.01M15.4 13h.01"/></g>
       <g id="ic-chart" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6.5 21V11M12 21V4.5M17.5 21v-6"/></g>
+      <g id="ic-bell" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></g>
+      <g id="ic-users" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></g>
+      <g id="ic-chevDown" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></g>
+      <g id="ic-search" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></g>
+      <g id="ic-layers" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></g>
     </defs>
   </svg>
 
@@ -552,51 +557,65 @@
   <div id="pg-admin" class="page" style="flex-direction:row;">
     <div class="sidebar" id="adminSidebar">
       <button class="side-close" onclick="closeAdminSidebar()" aria-label="Menyuni yopish" title="Yopish"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-x"/></svg></button>
-      <div class="sidebar-logo" onclick="showPage('pg-lang')" style="cursor:pointer;" title="Bosh sahifaga qaytish">
-        <div style="display:flex;align-items:center;gap:9px;">
-          <img src="img/Uzbek_Railways.svg.png" alt="O'zbekiston Temir Yo'llari"
-            style="width: 32px; height: 32px; object-fit: contain;">
-          <div>
-            <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;">RailExam</div>
-            <div style="color:var(--text3);font-size:11px;">Admin Panel</div>
-          </div>
+      <div class="sidebar-logo a-brand" onclick="showPage('pg-lang')" title="Bosh sahifaga qaytish">
+        <div class="a-brand-logo"><img src="img/Uzbek_Railways.svg.png" alt="O'zbekiston Temir Yo'llari"></div>
+        <div>
+          <div class="a-brand-name">Temuriylar</div>
+          <div class="a-brand-sub">Admin panel</div>
         </div>
       </div>
+      <div class="a-nav-label">Asosiy menyu</div>
       <nav class="sidebar-nav">
         <button class="nav-item active" id="nav-dash" onclick="adminTab('dash')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-grid"/></svg> Dashboard</button>
         <button class="nav-item" id="nav-results" onclick="adminTab('results')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-clipboard"/></svg> Birinchi bosqich natijalari</button>
-        <button class="nav-item" id="nav-phase2-results" onclick="adminTab('phase2-results')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-clipboard"/></svg> Ikkinchi bosqich natijalari</button>
+        <button class="nav-item" id="nav-phase2-results" onclick="adminTab('phase2-results')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-users"/></svg> Ikkinchi bosqich natijalari</button>
         <button class="nav-item" id="nav-questions" onclick="adminTab('questions')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-help"/></svg> 1-Bosqich Savollari</button>
-        <button class="nav-item" id="nav-phase2" onclick="adminTab('phase2')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-help"/></svg> 2-Bosqich Savollar</button>
+        <button class="nav-item" id="nav-phase2" onclick="adminTab('phase2')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-layers"/></svg> 2-Bosqich Savollar</button>
         <button class="nav-item" id="nav-report" onclick="adminTab('report')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-fileText"/></svg> Hisobot (Word)</button>
       </nav>
-      <div style="padding:13px 10px;border-top:1px solid var(--border);">
-        <div
-          style="display:flex;align-items:center;gap:9px;padding:9px;background:var(--surface);border-radius:10px;margin-bottom:7px;">
-          <div
-            style="width:32px;height:32px;background:var(--blue);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">
-            A</div>
-          <div>
-            <div style="font-size:13px;font-weight:600;">Administrator</div>
-            <div style="font-size:11px;color:var(--text3);">admin@railexam.uz</div>
+      <div class="a-side-foot">
+        <div class="a-profile">
+          <div class="a-avatar">A</div>
+          <div style="min-width:0;">
+            <div class="a-profile-name">Administrator</div>
+            <div class="a-profile-role">Tizim boshqaruvchisi</div>
           </div>
         </div>
-        <button class="nav-item" onclick="adminLogout()" style="color:var(--red);"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-logout"/></svg> Chiqish</button>
+        <button class="nav-item a-logout" onclick="adminLogout()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-logout"/></svg> Chiqish</button>
       </div>
     </div>
     <div class="side-backdrop" onclick="closeAdminSidebar()"></div>
     <div class="admin-main">
       <div class="admin-topbar">
-        <div style="display:flex;align-items:center;gap:11px;">
-          <button
-            onclick="if(window.innerWidth > 900) { document.getElementById('adminSidebar').classList.toggle('closed'); document.querySelector('.admin-main').classList.toggle('expanded'); } else { document.getElementById('adminSidebar').classList.toggle('open'); }"
-            style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:22px;"
-            id="sideToggle"><svg class="ic" style="width:20px;height:20px" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-menu"/></svg></button>
-          <h1 style="font-family:'Syne',sans-serif;font-size:19px;font-weight:700;" id="admin-page-title">Dashboard</h1>
+        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+          <button class="a-icon-btn" id="sideToggle" aria-label="Menyu" title="Menyu"
+            onclick="if(window.innerWidth > 900) { document.getElementById('adminSidebar').classList.toggle('closed'); document.querySelector('.admin-main').classList.toggle('expanded'); } else { document.getElementById('adminSidebar').classList.toggle('open'); }"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-menu"/></svg></button>
+          <div class="a-title-wrap">
+            <h1 style="font-size:19px;font-weight:700;letter-spacing:-.01em;" id="admin-page-title">Dashboard</h1>
+            <div class="a-page-sub" id="admin-page-sub">Imtihon natijalari umumiy ko'rinishi</div>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);">
-          <div style="width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;">
-          </div>Test rejimi
+        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          <div class="a-mode" title="Test rejimi"><i></i><span class="a-mode-txt">Test rejimi</span></div>
+          <button class="a-icon-btn" id="adminBell" onclick="adminBellClick()" aria-label="Shubhali natijalar" title="Shubhali natijalar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-bell"/></svg><span class="a-bell-dot" id="adminBellDot"></span></button>
+          <div style="position:relative;">
+            <button class="a-prof-btn" onclick="toggleAdminProfileMenu(event)" aria-haspopup="true" aria-label="Profil">
+              <div class="a-avatar">A</div>
+              <span class="a-prof-name" style="font-size:13px;font-weight:600;">Admin</span>
+              <svg class="ic a-prof-name" style="width:14px;height:14px;color:var(--text2);" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-chevDown"/></svg>
+            </button>
+            <div class="a-prof-menu" id="adminProfMenu">
+              <div style="padding:9px 11px 8px;">
+                <div style="font-size:13px;font-weight:600;">Administrator</div>
+                <div style="font-size:11.5px;color:var(--text2);">Tizim boshqaruvchisi</div>
+              </div>
+              <hr>
+              <button onclick="showPage('pg-lang')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-home"/></svg> Bosh sahifa</button>
+              <button onclick="adminTab('report')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-fileText"/></svg> Hisobot (Word)</button>
+              <hr>
+              <button onclick="adminLogout()" style="color:var(--red);"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-logout"/></svg> Chiqish</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="admin-content" id="adminContent"></div>

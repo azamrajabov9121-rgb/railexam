@@ -359,6 +359,7 @@ function showPage(id) {
   const p = $(id);
   if (p) p.classList.add('active');
   window.scrollTo(0, 0);
+  setAdminMode(id === 'pg-admin' || id === 'pg-admin-login');
   // Imtihon sahifasidan har qanday yo'l bilan chiqilganda kuzatuv to'xtaydi
   if (id !== 'pg-exam') stopExamGuard();
   if (id !== 'pg-exam' && id !== 'pg-phase2-exam' && id !== 'pg-result' && id !== 'pg-phase2-finish' && id !== 'pg-phase2-envelopes') {
@@ -1774,7 +1775,9 @@ async function adminTab(tab) {
     phase2: '2-Bosqich Savollar',
     report: 'Hisobot (Word)'
   }[tab];
+  if ($('admin-page-sub')) $('admin-page-sub').textContent = ADMIN_SUBS[tab] || '';
 
+  window.scrollTo(0, 0);
   // Darhol skeleton ko'rsat
   showAdminLoader('Ma\'lumotlar yuklanmoqda...');
 
@@ -1878,87 +1881,152 @@ function openResultsFiltered(status, sort) {
 function renderDash() {
   const rs = S.results, total = rs.length, passed = rs.filter(r => r.passed).length, failed = total - passed;
   const avg = total ? Math.round(rs.reduce((s, r) => s + r.pct, 0) / total) : 0;
-  const byDir = {}; rs.forEach(r => { if (!byDir[r.dir]) byDir[r.dir] = { t: 0, p: 0 }; byDir[r.dir].t++; if (r.passed) byDir[r.dir].p++; });
-  const byPos = {}; rs.forEach(r => { const d = r.pos || 'Boshqa'; if (!byPos[d]) byPos[d] = 0; byPos[d]++; });
-  const posTop = Object.entries(byPos).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const pctOf = n => total ? Math.round(n * 100 / total) : 0;
+
+  // Oxirgi 30 kun va undan oldingi 30 kun — faqat bazadagi sanalar bo'yicha
+  const dayMs = 86400000, now = new Date(); now.setHours(0, 0, 0, 0);
+  const t0 = now.getTime() + dayMs, t30 = t0 - 30 * dayMs, t60 = t0 - 60 * dayMs;
+  const dts = rs.map(r => { const k = repDayKey(r); return k ? new Date(k + 'T00:00:00').getTime() : NaN; });
+  const cur = rs.filter((r, i) => dts[i] >= t30 && dts[i] < t0), prev = rs.filter((r, i) => dts[i] >= t60 && dts[i] < t30);
+  const cnt = (a, f) => f ? a.filter(f).length : a.length;
+  const avgOf = a => a.length ? Math.round(a.reduce((s, r) => s + r.pct, 0) / a.length) : null;
+  const delta = (c, p, unit) => {
+    if (c === null || p === null || (!unit && p === 0)) return `<span class="a-delta flat">—</span><span>oldingi 30 kunda ma'lumot yo'q</span>`;
+    const d = unit ? c - p : Math.round((c - p) * 100 / p);
+    const cls = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
+    return `<span class="a-delta ${cls}">${d > 0 ? icon('trendUp', 12) : d < 0 ? icon('trendDown', 12) : ''}${d > 0 ? '+' : ''}${d}${unit || '%'}</span><span>oldingi 30 kunga nisbatan</span>`;
+  };
+  const kpis = [
+    { ic: 'fileText', l: 'Jami imtihonlar', v: total, sub: '', c: '#3985FF', args: "''", foot: delta(cnt(cur), cnt(prev)) },
+    { ic: 'checkCircle', l: "O'tdi", v: passed, sub: pctOf(passed) + '%', c: '#16C784', args: "'passed'", foot: delta(cnt(cur, r => r.passed), cnt(prev, r => r.passed)) },
+    { ic: 'xCircle', l: 'Yiqildi', v: failed, sub: pctOf(failed) + '%', c: '#F05261', args: "'failed'", foot: delta(cnt(cur, r => !r.passed), cnt(prev, r => !r.passed)) },
+    { ic: 'target', l: "O'rtacha ball", v: avg + '%', sub: '', c: '#20C8E8', args: "'', 'pct-desc'", foot: delta(avgOf(cur), avgOf(prev), ' ball') }
+  ];
+
+  const byDir = {}; rs.forEach(r => { const d = r.dir || 'Boshqa'; if (!byDir[d]) byDir[d] = { t: 0, p: 0 }; byDir[d].t++; if (r.passed) byDir[d].p++; });
+  const dirs = Object.entries(byDir).sort((a, b) => b[1].t - a[1].t);
   const best10 = [...rs].sort((a, b) => b.pct - a.pct || b.correct - a.correct).slice(0, 10);
   const worst10 = [...rs].sort((a, b) => a.pct - b.pct || a.correct - b.correct).slice(0, 10);
+  const empty = (ic, txt) => `<div class="a-empty">${icon(ic, 34)}<div>${txt}</div></div>`;
+  const topTbl = (list, good) => list.length === 0 ? empty('inbox', "Hali natija yo'q") : `
+    <div class="a-scroll"><table class="tbl"><thead><tr><th style="width:48px;">#</th><th>Xodim</th><th style="width:80px;">Ball</th><th style="width:96px;">Sana</th></tr></thead><tbody>
+    ${list.map((r, i) => `<tr style="cursor:pointer;" onclick="showDetail(${r.id})" title="Batafsil">
+      <td><span class="a-rank ${good && i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td>
+      <td style="min-width:0;"><div style="font-weight:600;">${r.name || '—'}</div><div style="color:var(--text2);font-size:11.5px;margin-top:2px;">${[r.pos, r.dir].filter(Boolean).join(' · ') || '—'}</div></td>
+      <td><span class="a-pill ${good ? 'g' : 'r'}">${r.pct}%</span></td>
+      <td style="color:var(--text2);font-size:12px;white-space:nowrap;">${String(r.date || '').split(',')[0]}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+
+  if (!S.dashRange && S.dashRange !== 0) S.dashRange = 6;
+  if (!S.dashMetric) S.dashMetric = 'count';
+  const seg = (key, val, label, fn) => `<button class="${S[key] === val ? 'on' : ''}" onclick="S.${key}=${typeof val === 'string' ? `'${val}'` : val};${fn}">${label}</button>`;
+
   $('adminContent').innerHTML = `
-    <div class="dash-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin-bottom:20px;">
-      ${[[icon('fileText',26), 'Jami imtihonlar', total, '#1e6fc0', "''"], [icon(`checkCircle`,26), "O'tdi", passed, '#22c55e', "'passed'"], [icon('xCircle',26), 'Yiqildi', failed, '#ef4444', "'failed'"], [icon(`trendUp`,26), "O'rt. ball", avg + '%', '#f59e0b', "'', 'pct-desc'"]].map(([ic, l, v, c, args]) => `
-        <div class="stat-card stat-link" style="--c:${c};" role="button" tabindex="0" title="Natijalarni ko'rish"
-          onclick="openResultsFiltered(${args})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResultsFiltered(${args});}">
-          <div style="color:${c};margin-bottom:9px;">${ic}</div>
-          <div style="font-family:'Syne',sans-serif;font-size:28px;font-weight:800;">${v}</div>
-          <div style="color:var(--text3);font-size:12px;margin-top:2px;">${l}</div>
+    <div class="a-kpis dash-stats">
+      ${kpis.map(k => `
+        <div class="a-kpi" style="--c:${k.c};" role="button" tabindex="0" title="Natijalarni ko'rish"
+          onclick="openResultsFiltered(${k.args})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResultsFiltered(${k.args});}">
+          <div class="a-kpi-top"><span class="a-kpi-label">${k.l}</span><span class="a-kpi-ic">${icon(k.ic, 22)}</span></div>
+          <div class="a-kpi-val">${k.v}${k.sub ? `<small>${k.sub}</small>` : ''}</div>
+          <div class="a-kpi-foot">${k.foot}</div>
         </div>`).join('')}
     </div>
-    <div class="dash-row" style="display:grid;grid-template-columns:2fr 1fr;gap:15px;margin-bottom:18px;">
-      <div class="card"><div class="stag">Yo'nalishlar</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:13px;">Natijalar tahlili</h3>
-        <div style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
-          <table class="tbl"><thead><tr><th>Xo'jalik (Yo'nalish)</th><th style="text-align:center;">Jami</th><th style="text-align:center;">O'tdi</th><th style="text-align:center;">Yiqildi</th></tr></thead><tbody>
-          ${Object.keys(byDir).length === 0 ? "<tr><td colspan=\"4\" style=\"text-align:center;color:var(--text3);padding:15px;\">Ma'lumot yo'q</td></tr>" : Object.entries(byDir).map(([dir, stat]) => `<tr>
-            <td style="font-size:11px;color:var(--text2);">${dir}</td>
-            <td style="text-align:center;"><strong style="color:var(--blue-light);">${stat.t}</strong></td>
-            <td style="text-align:center;"><strong style="color:var(--green);">${stat.p}</strong></td>
-            <td style="text-align:center;"><strong style="color:var(--red);">${stat.t - stat.p}</strong></td>
-          </tr>`).join('')}
-          </tbody></table>
+
+    <div class="a-grid a-grid-2-1">
+      <div class="card">
+        <div class="a-card-head">
+          <div><div class="a-card-title">${icon('chart', 18)} Natijalar dinamikasi</div><div class="a-card-sub">Oylar kesimida, bazadagi imtihonlar bo'yicha</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="a-seg" id="dashMetricSeg">${seg('dashMetric', 'count', 'Soni', 'renderDash()')}${seg('dashMetric', 'avg', "O'rtacha ball", 'renderDash()')}</div>
+            <div class="a-seg" id="dashRangeSeg">${seg('dashRange', 6, '6 oy', 'renderDash()')}${seg('dashRange', 12, '12 oy', 'renderDash()')}${seg('dashRange', 0, 'Hammasi', 'renderDash()')}</div>
+          </div>
         </div>
+        ${total ? `<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin:-4px 0 10px;">${(S.dashMetric === 'avg' ? [["O'rtacha ball", '#20C8E8'], ["O'tish chegarasi (71%)", '#F5A623']] : [['Jami', '#3985FF'], ["O'tdi", '#16C784'], ['Yiqildi', '#F05261']]).map(([l, c]) => `<span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:8px;height:8px;border-radius:50%;background:${c};display:inline-block;"></i>${l}</span>`).join('')}</div><div class="a-chart"><canvas id="lineChart"></canvas></div>` : empty('chart', "Grafik uchun hali natija yo'q")}
       </div>
-      <div class="card"><div class="stag">Statistika</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:13px;">O'tish nisbati</h3><div style="height:170px;"><canvas id="pieChart"></canvas></div>
-        <div style="display:flex;justify-content:center;gap:14px;margin-top:9px;font-size:12px;">
-          <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:2px;background:#22c55e;"></div><span style="color:var(--text2);">O'tdi: <strong>${passed}</strong></span></div>
-          <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:2px;background:#ef4444;"></div><span style="color:var(--text2);">Yiqildi: <strong>${failed}</strong></span></div>
+      <div class="card">
+        <div class="a-card-head"><div><div class="a-card-title">${icon('target', 18)} O'tish nisbati</div><div class="a-card-sub">Barcha 1-bosqich imtihonlari</div></div></div>
+        ${total ? `<div class="a-donut"><canvas id="pieChart"></canvas><div class="a-donut-center"><b>${total}</b><span>jami</span></div></div>` : empty('inbox', "Ma'lumot yo'q")}
+        <div class="a-legend">
+          <div class="a-legend-row"><span><i style="background:#16C784;"></i>O'tdi</span><span><b>${passed}</b><em>${pctOf(passed)}%</em></span></div>
+          <div class="a-legend-row"><span><i style="background:#F05261;"></i>Yiqildi</span><span><b>${failed}</b><em>${pctOf(failed)}%</em></span></div>
         </div>
       </div>
     </div>
 
-    <div class="dash-row" style="display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px;">
-      <div class="card"><div class="stag">Reyting</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:11px;color:var(--green);">${icon('trophy')} Top 10 Eng Yaxshi</h3>
-        ${best10.length === 0 ? '<p style="color:var(--text3);">Hali natija yo\'q</p>' : `
-        <table class="tbl dash-top"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
-        ${best10.map((r, i) => `<tr>
-          <td style="color:var(--text3);">${i + 1}</td>
-          <td style="font-weight:500;">${r.name}</td>
-          <td style="color:var(--text2);font-size:11px;">${r.dir || '—'}</td>
-          <td style="color:var(--text2);font-size:11px;">${r.pos || '—'}</td>
-          <td><strong style="color:var(--green);">${r.pct}%</strong></td>
-          <td style="color:var(--text3);font-size:11px;">${r.date.split(',')[0]}</td>
-        </tr>`).join('')}</tbody></table>`}
+    <div class="card" style="margin-bottom:18px;">
+      <div class="a-card-head">
+        <div><div class="a-card-title">${icon('building', 18)} Yo'nalishlar bo'yicha natijalar</div><div class="a-card-sub">Har bir xo'jalikda o'tganlar va yiqilganlar ulushi</div></div>
+        <div style="display:flex;gap:14px;font-size:12px;color:var(--text2);align-items:center;">
+          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#16C784;display:inline-block;"></i>O'tdi</span>
+          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#F05261;display:inline-block;"></i>Yiqildi</span>
+        </div>
       </div>
-      <div class="card"><div class="stag">Reyting</div><h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:11px;color:var(--red);">${icon('trendDown')} Top 10 Eng Yomon</h3>
-        ${worst10.length === 0 ? '<p style="color:var(--text3);">Hali natija yo\'q</p>' : `
-        <table class="tbl dash-top"><thead><tr><th>#</th><th>F.I.Sh</th><th>Xo'jalik</th><th>Lavozim</th><th>Ball</th><th>Sana</th></tr></thead><tbody>
-        ${worst10.map((r, i) => `<tr>
-          <td style="color:var(--text3);">${i + 1}</td>
-          <td style="font-weight:500;">${r.name}</td>
-          <td style="color:var(--text2);font-size:11px;">${r.dir || '—'}</td>
-          <td style="color:var(--text2);font-size:11px;">${r.pos || '—'}</td>
-          <td><strong style="color:var(--red);">${r.pct}%</strong></td>
-          <td style="color:var(--text3);font-size:11px;">${r.date.split(',')[0]}</td>
-        </tr>`).join('')}</tbody></table>`}
-      </div>
+      ${dirs.length === 0 ? empty('folders', "Ma'lumot yo'q") : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));column-gap:32px;">
+        ${dirs.map(([d, st]) => {
+          const pp = Math.round(st.p * 100 / st.t);
+          return `<div class="a-dir">
+            <div class="a-dir-top"><span class="a-dir-name" title="${d}">${d}</span>
+              <span class="a-dir-nums"><b>${st.t}</b> ta · <span style="color:var(--green);">${st.p}</span> / <span style="color:var(--red);">${st.t - st.p}</span> · <b style="color:${pp >= REP_PASS ? 'var(--green)' : 'var(--amber)'};">${pp}%</b></span></div>
+            <div class="a-bar"><span class="p" style="width:${pp}%;"></span><span class="f" style="width:${100 - pp}%;"></span></div>
+          </div>`;
+        }).join('')}
+      </div>`}
     </div>
+
+    <div class="a-grid a-grid-1-1 dash-row">
+      <div class="card"><div class="a-card-head"><div><div class="a-card-title" style="color:var(--green);">${icon('trophy', 18)} Top 10 eng yaxshi</div><div class="a-card-sub">Eng yuqori ball olganlar</div></div></div>${topTbl(best10, true)}</div>
+      <div class="card"><div class="a-card-head"><div><div class="a-card-title" style="color:var(--red);">${icon('trendDown', 18)} Top 10 eng past</div><div class="a-card-sub">Eng past ball olganlar</div></div></div>${topTbl(worst10, false)}</div>
     </div>`;
+
   requestAnimationFrame(() => {
+    const font = { family: "'Inter', system-ui, sans-serif", size: 11 };
+    const tip = { backgroundColor: '#111C31', borderColor: '#203451', borderWidth: 1, titleColor: '#F1F5FF', bodyColor: '#C9D3E6', padding: 10, cornerRadius: 10, titleFont: { ...font, size: 12, weight: '700' }, bodyFont: font, usePointStyle: true, boxPadding: 4 };
     const pc = $('pieChart');
+    if (S.charts.pie) { S.charts.pie.destroy(); S.charts.pie = null; }
     if (pc) {
-      if (S.charts.pie) S.charts.pie.destroy();
-      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", "Yiqildi"], datasets: [{ data: [passed, failed], backgroundColor: ['rgba(34,197,94,.8)', 'rgba(239,68,68,.8)'], borderColor: ['#22c55e', '#ef4444'], borderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '62%' } });
+      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", 'Yiqildi'], datasets: [{ data: [passed, failed], backgroundColor: ['#16C784', '#F05261'], borderColor: '#101A2D', borderWidth: 4, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { label: c => ` ${c.label}: ${c.raw} ta (${pctOf(c.raw)}%)` } } }, cutout: '74%' } });
     }
-    if (activeId) {
-      setTimeout(() => {
-        const el = document.getElementById(activeId);
-        if (el) {
-          el.focus();
-          if (typeof cursorStart === 'number' && el.setSelectionRange) {
-            el.setSelectionRange(cursorStart, cursorStart);
+    const lc = $('lineChart');
+    if (S.charts.line) { S.charts.line.destroy(); S.charts.line = null; }
+    if (lc) {
+      const MON = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+      const byM = {};
+      rs.forEach(r => { const k = repDayKey(r); if (!k) return; const m = k.slice(0, 7); if (!byM[m]) byM[m] = []; byM[m].push(r); });
+      let months = [];
+      if (S.dashRange) {
+        const d = new Date(now.getFullYear(), now.getMonth(), 1);
+        for (let i = S.dashRange - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); }
+      } else {
+        const ks = Object.keys(byM).sort();
+        if (ks.length) { let [y, m] = ks[0].split('-').map(Number); const [y2, m2] = ks[ks.length - 1].split('-').map(Number); while (y < y2 || (y === y2 && m <= m2)) { months.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; y++; } } }
+      }
+      const labels = months.map(m => { const [y, mm] = m.split('-'); return `${MON[+mm - 1]} ${y.slice(2)}`; });
+      const grad = (ctx, c) => { const g = ctx.createLinearGradient(0, 0, 0, 280); g.addColorStop(0, c + '55'); g.addColorStop(1, c + '00'); return g; };
+      const ctx = lc.getContext('2d');
+      const line = (label, data, c, fill) => ({ label, data, borderColor: c, backgroundColor: fill ? grad(ctx, c) : c, fill: !!fill, tension: .38, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: c, pointBorderColor: '#101A2D', pointBorderWidth: 2, spanGaps: true });
+      const ds = S.dashMetric === 'avg'
+        ? [line("O'rtacha ball", months.map(m => byM[m] ? Math.round(byM[m].reduce((s, r) => s + r.pct, 0) / byM[m].length) : null), '#20C8E8', true),
+           { label: "O'tish chegarasi (71%)", data: months.map(() => REP_PASS), borderColor: '#F5A623', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false }]
+        : [line('Jami', months.map(m => (byM[m] || []).length), '#3985FF', true),
+           line("O'tdi", months.map(m => (byM[m] || []).filter(r => r.passed).length), '#16C784'),
+           line('Yiqildi', months.map(m => (byM[m] || []).filter(r => !r.passed).length), '#F05261')];
+      S.charts.line = new Chart(lc, {
+        type: 'line', data: { labels, datasets: ds },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: { ...tip, callbacks: { label: c => c.raw === null ? ` ${c.dataset.label}: —` : ` ${c.dataset.label}: ${c.raw}${S.dashMetric === 'avg' ? '%' : ' ta'}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, border: { color: '#203451' }, ticks: { color: '#8998B2', font } },
+            y: { beginAtZero: true, suggestedMax: S.dashMetric === 'avg' ? 100 : undefined, grid: { color: 'rgba(32,52,81,.55)' }, border: { display: false }, ticks: { color: '#8998B2', font, precision: 0, callback: v => S.dashMetric === 'avg' ? v + '%' : v } }
           }
         }
-      }, 10);
+      });
     }
   });
+  updateAdminBell();
 }
 
 function renderResults() {
@@ -1979,7 +2047,25 @@ function renderResults() {
   // Yo'nalishlar ro'yxatini natijalardan olish (Supabase dan)
   const dirs = [...new Set(S.results.map(r => r.dir))].filter(d => d);
 
+  // Filtr o'zgarsa birinchi sahifaga qaytiladi
+  const sig = [S.filterDir, S.filterDept, S.filterStatus, S.filterViol, S.resultsSort].join('|');
+  if (sig !== S.rSig) { S.rSig = sig; S.rPage = 1; }
+  const PER = 50, pages = Math.max(1, Math.ceil(rs.length / PER));
+  S.rPage = Math.min(Math.max(1, S.rPage || 1), pages);
+  const off = (S.rPage - 1) * PER, rsPage = rs.slice(off, off + PER);
+  const fPassed = rs.filter(r => r.passed).length;
+  const fAvg = rs.length ? Math.round(rs.reduce((x, r) => x + r.pct, 0) / rs.length) : 0;
+  const fSusp = rs.filter(r => violationSummary(r).level === 'red').length;
+  updateAdminBell();
+
   $('adminContent').innerHTML = `
+    <div class="a-chips">
+      ${aChip('fileText', '#3985FF', rs.length, 'Jami natijalar')}
+      ${aChip('checkCircle', '#16C784', fPassed, "O'tdi")}
+      ${aChip('xCircle', '#F05261', rs.length - fPassed, 'Yiqildi')}
+      ${aChip('target', '#20C8E8', fAvg + '%', "O'rtacha ball")}
+      ${aChip('alert', '#F5A623', fSusp, 'Shubhali')}
+    </div>
     <div class="card" style="margin-bottom:13px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:11px;">
         <span style="color:var(--text3);font-size:13px;">Jami: <strong style="color:var(--text);">${rs.length}</strong> (Supabase dan)</span>
@@ -2014,13 +2100,13 @@ function renderResults() {
       </div>
     </div>
     ${rs.length === 0 ? `<div class="card" style="text-align:center;padding:44px;"><div style="font-size:44px;margin-bottom:11px;">${icon('inbox',44)}</div><p style="color:var(--text3);">Natijalar topilmadi</p></div>` : `
-    <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;">
-      <div style="overflow-x:auto;">
+    <div class="a-res-table" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;scroll-margin-top:84px;">
+      <div style="overflow:auto;max-height:calc(100vh - 170px);">
         <table class="tbl"><thead><tr><th>#</th><th>F.I.Sh</th><th style="color:var(--blue-light);white-space:nowrap;">${icon('idcard')} ID</th><th>JSHSHIR</th><th>Lavozim</th><th>Yo'nalish</th><th>Ball</th><th>Holat</th><th>Qoidabuzarlik</th><th>Sana</th><th></th></tr></thead>
-        <tbody>${rs.map((r, i) => {
+        <tbody>${rsPage.map((r, i) => {
     const empId = empDisplayId(r.jshir);
     return `<tr>
-          <td style="color:var(--text3);">${i + 1}</td>
+          <td style="color:var(--text3);">${off + i + 1}</td>
           <td><div style="display:flex;align-items:center;gap:7px;">
             ${r.photo ? `<img src="${r.photo}" onclick="showPhotoModal('${r.photo}','${(r.name || '').replace(/'/g, '\\&apos;')}')" style="width:30px;height:30px;border-radius:50%;object-fit:cover;cursor:pointer;border:2px solid var(--blue-light);transition:transform .2s,box-shadow .2s;" onmouseover="this.style.transform='scale(1.15)';this.style.boxShadow='0 0 10px rgba(96,165,250,.7)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='none'">` : `<div style="width:30px;height:30px;border-radius:50%;background:#1e4d8c;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;" onclick="showPhotoModal('','${(r.name || '').replace(/'/g, '\\&apos;')}')"><span>${r.name?.[0] || '?'}</span></div>`}
             <span style="font-weight:500;">${r.name || '—'}</span></div></td>
@@ -2036,7 +2122,8 @@ function renderResults() {
         </tr>`;
   }).join('')}</tbody></table>
       </div>
-    </div>`}`;
+    </div>
+    ${aPager(S.rPage, pages, rs.length, PER, 'resultsGoPage')}`}`;
 
   if (activeId) {
     setTimeout(() => {
@@ -2094,7 +2181,19 @@ function renderPhase2Results() {
     rs = rs.filter(emp => !S.phase2ResultsList.some(p2 => p2.first_stage_result_id === emp.id));
   }
 
+  // Yuqoridagi statistika — barcha 2-bosqichga kirish huquqi bor xodimlar bo'yicha
+  const p2Graded = passedEmployees.map(e => S.phase2ResultsList.find(p => p.first_stage_result_id === e.id)).filter(Boolean);
+  const p2Avg = p2Graded.length ? Math.round(p2Graded.reduce((x, p) => x + (Number(p.percentage) || 0), 0) / p2Graded.length) : 0;
+  const p2Pass = p2Graded.filter(p => p.passed).length;
+
   $('adminContent').innerHTML = `
+    <div class="a-chips">
+      ${aChip('users', '#3985FF', passedEmployees.length, 'Jami ishtirokchilar')}
+      ${aChip('checkCircle', '#16C784', p2Graded.length, 'Topshirganlar')}
+      ${aChip('clock', '#F5A623', passedEmployees.length - p2Graded.length, 'Topshirmaganlar')}
+      ${aChip('target', '#20C8E8', p2Graded.length ? p2Avg + '%' : '—', "O'rtacha ball")}
+      ${aChip('trophy', '#16C784', p2Pass, "2-bosqichdan o'tdi")}
+    </div>
     <div class="card" style="margin-bottom:13px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:11px;">
         <span style="color:var(--text3);font-size:13px;">Jami: <strong style="color:var(--text);">${rs.length}</strong> (1-Etapdan o'tgan xodimlar)</span>
@@ -2361,7 +2460,7 @@ function showPhase2Detail(id) {
 }
 
 async function deletePhase2Result(id) {
-  if (confirm("Ushbu 2-bosqich natijasini o'chirishni tasdiqlaysizmi?")) {
+  if (await aConfirm("Ushbu 2-bosqich natijasini o'chirishni tasdiqlaysizmi?")) {
     toast("O'chirilmoqda...", "var(--blue)");
     if (window.deletePhase2ResultFromSupabase) {
       const res = await deletePhase2ResultFromSupabase(id);
@@ -2567,8 +2666,8 @@ ${vRows ? `<div class="stit" style="border-left-color:#ea580c;color:#9a3412;back
   setTimeout(() => win.print(), 700);
 }
 
-function clearResults() {
-  if (confirm('Barcha natijalarni o\'chirish? Bu amalni bekor qilib bo\'lmaydi!')) {
+async function clearResults() {
+  if (await aConfirm('Barcha natijalarni o\'chirish? Bu amalni bekor qilib bo\'lmaydi!')) {
     S.results = [];
     syncResultsToFile();
     renderResults(); toast("O'chirildi", 'var(--red)');
@@ -2576,7 +2675,7 @@ function clearResults() {
 }
 
 async function deleteResult(id) {
-  if (confirm("Ushbu natijani o'chirishni xohlaysizmi?")) {
+  if (await aConfirm("Ushbu natijani o'chirishni xohlaysizmi?")) {
     // LocalStorage dan o'chirish
     S.results = S.results.filter(r => r.id !== id);
 
@@ -2653,9 +2752,7 @@ function renderQuestions() {
         </tr>`).join('')}</tbody></table>
       </div>
     </div>
-    ${pages > 1 ? `<div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">
-      ${Array.from({ length: pages }, (_, i) => `<button onclick="S.qPage=${i + 1};renderQuestions()" style="width:32px;height:32px;border-radius:7px;font-size:12px;font-weight:700;border:1px solid var(--border);background:${S.qPage === i + 1 ? 'var(--blue)' : 'var(--surface2)'};color:${S.qPage === i + 1 ? 'white' : 'var(--text2)'};cursor:pointer;">${i + 1}</button>`).join('')}
-    </div>`: ''}`;
+    ${total ? aPager(S.qPage, pages, total, perPage, 'questionsGoPage') : ''}`;
 }
 
 // Qidiruv: katta-kichik harf, turli tutuq belgilari (o' o‘ oʻ) va ortiqcha bo'shliqlar farq qilmaydi
@@ -2976,7 +3073,7 @@ async function deleteAllDuplicates() {
   const dups = findDuplicateQuestions();
   const ids = dups.flatMap(g => g.slice(1).map(q => q.id));
   if (!ids.length) return;
-  if (!confirm(`${ids.length} ta ortiqcha nusxa o'chiriladi.\nHar bir guruhdan eng eskisi saqlanadi.\n\nDavom etamizmi?`)) return;
+  if (!await aConfirm(`${ids.length} ta ortiqcha nusxa o'chiriladi.\nHar bir guruhdan eng eskisi saqlanadi.\n\nDavom etamizmi?`)) return;
 
   toast(`${ids.length} ta savol o'chirilmoqda...`, 'var(--blue)');
   S.questions = S.questions.filter(q => !ids.includes(q.id));
@@ -2991,7 +3088,7 @@ async function deleteAllDuplicates() {
 }
 
 async function deleteQ(id) {
-  if (confirm('Savolni o\'chirish?')) {
+  if (await aConfirm('Savolni o\'chirish?')) {
     // LocalStorage dan o'chirish
     S.questions = S.questions.filter(q => q.id !== id);
 
@@ -3180,7 +3277,7 @@ function showManageDirections() {
 }
 
 async function deleteDirection(dept, sub, btn) {
-  if (!confirm(`"${dept}${sub ? ' → ' + sub : ''}" yo'nalishini o'chirasizmi?\nBu yo'nalish uchun qo'shilgan savollar o'chib ketmaydi.`)) return;
+  if (!await aConfirm(`"${dept}${sub ? ' → ' + sub : ''}" yo'nalishini o'chirasizmi?\nBu yo'nalish uchun qo'shilgan savollar o'chib ketmaydi.`)) return;
 
   btn.disabled = true; btn.textContent = '...';
 
@@ -3440,7 +3537,7 @@ async function savePhase2Question(envIndex) {
 }
 
 async function deletePhase2Question(id) {
-  if (!confirm("Savolni o'chirasizmi?")) return;
+  if (!await aConfirm("Savolni o'chirasizmi?")) return;
   S.phase2Questions = S.phase2Questions.filter(q => String(q.id) !== String(id));
 
   // Supabase'da ham o'chiramiz (faqat Supabase'dan kelgan, raqamli id'lar uchun - lokal id'lar 'p2_' bilan boshlanadi)
@@ -3943,8 +4040,8 @@ function repAddAbsent() {
   renderReport();
   toast("Qo'shildi", 'var(--green)');
 }
-function repRemoveAbsent(idx) {
-  if (!confirm("Bu xodimni kelmaganlar ro'yxatidan o'chirasizmi?")) return;
+async function repRemoveAbsent(idx) {
+  if (!await aConfirm("Bu xodimni kelmaganlar ro'yxatidan o'chirasizmi?")) return;
   const list = repLoad(REP_ABSENT_KEY, []);
   list.splice(idx, 1);
   repSave(REP_ABSENT_KEY, list);
@@ -4094,4 +4191,107 @@ function repDownloadDocx() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast('Word hisobot yuklandi!', 'var(--green)');
+}
+
+// ===== ADMIN PANEL: QORONG'I DIZAYN YORDAMCHILARI =====
+// Admin sahifalarida yagona qorong'i dizayn ishlaydi. Yorug' tema tanlangan bo'lsa,
+// u admin paneldan chiqqanda qayta tiklanadi (foydalanuvchi sozlamasi o'zgarmaydi).
+function setAdminMode(on) {
+  document.body.classList.toggle('admin-mode', on);
+  if (on) document.documentElement.removeAttribute('data-theme');
+  else if (localStorage.getItem('re_theme') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  if (!on) { const m = $('adminProfMenu'); if (m) m.classList.remove('open'); }
+}
+
+const ADMIN_SUBS = {
+  dash: "Imtihon natijalari umumiy ko'rinishi",
+  results: "1-bosqich imtihon natijalari ro'yxati",
+  'phase2-results': "2-bosqich (amaliy) natijalari",
+  questions: "1-bosqich test savollari bazasi",
+  phase2: "2-bosqich konvertlari va savollari",
+  report: "Imtihon kunlari bo'yicha Word hisobot"
+};
+
+// Qo'ng'iroqcha: shubhali (qizil) natijalar soni
+function updateAdminBell() {
+  const dot = $('adminBellDot'); if (!dot) return;
+  let n = 0;
+  try { n = (S.results || []).filter(r => violationSummary(r).level === 'red').length; } catch (e) { n = 0; }
+  dot.textContent = n > 99 ? '99+' : String(n);
+  dot.style.display = n ? 'flex' : 'none';
+  const b = $('adminBell'); if (b) b.title = n ? `${n} ta shubhali natija` : "Shubhali natija yo'q";
+}
+function adminBellClick() {
+  S.filterDir = ''; S.filterDept = ''; S.filterStatus = ''; S.resultsSort = '';
+  S.filterViol = 'red'; S.rPage = 1;
+  adminTab('results');
+}
+
+function toggleAdminProfileMenu(e) {
+  e.stopPropagation();
+  const m = $('adminProfMenu'); if (m) m.classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('adminProfMenu');
+  if (m && m.classList.contains('open') && !m.contains(e.target)) m.classList.remove('open');
+  else if (m && m.contains(e.target) && e.target.closest('button')) m.classList.remove('open');
+});
+
+// Brauzerning oddiy confirm() oynasi o'rniga dizaynga mos tasdiqlash oynasi
+function aConfirm(text, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    const danger = opts.danger !== false;
+    const c = danger ? 'var(--red)' : 'var(--blue)';
+    const el = document.createElement('div');
+    el.className = 'modal-overlay';
+    el.style.zIndex = '10000';
+    el.innerHTML = `
+      <div class="modal" role="alertdialog" aria-modal="true" style="max-width:420px;text-align:center;">
+        <div class="a-confirm-ic" style="color:${c};background:color-mix(in srgb, ${c} 14%, transparent);">${icon(danger ? 'trash' : 'help', 26)}</div>
+        <h3 style="font-size:17px;font-weight:700;margin-bottom:8px;">${opts.title || 'Tasdiqlang'}</h3>
+        <p style="color:var(--text2);font-size:14px;line-height:1.55;white-space:pre-line;margin-bottom:22px;"></p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button class="btn btn-secondary" data-a="0">Bekor qilish</button>
+          <button class="btn ${danger ? 'btn-red' : 'btn-primary'}" data-a="1">${opts.ok || (danger ? "Ha, o'chirish" : 'Tasdiqlash')}</button>
+        </div>
+      </div>`;
+    el.querySelector('p').textContent = text;
+    const done = v => { document.removeEventListener('keydown', onKey, true); el.remove(); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); else if (e.target === el) done(false); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(el);
+    setTimeout(() => el.querySelector('[data-a="0"]').focus(), 30);
+  });
+}
+
+// Sahifalash tugmalari (natijalar jadvali uchun)
+function aPager(page, pages, totalRows, perPage, fn) {
+  if (pages <= 1) return `<div class="a-pager"><span>Jami: <b style="color:var(--text);">${totalRows}</b> ta yozuv</span></div>`;
+  const from = (page - 1) * perPage + 1, to = Math.min(page * perPage, totalRows);
+  const nums = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  return `<div class="a-pager"><span>${from}–${to} / <b style="color:var(--text);">${totalRows}</b> ta yozuv</span>
+    <div class="a-pager-btns">
+      <button ${page <= 1 ? 'disabled' : ''} onclick="${fn}(${page - 1})" aria-label="Oldingi">‹</button>
+      ${nums.map(n => n === '…' ? `<button disabled>…</button>` : `<button class="${n === page ? 'on' : ''}" onclick="${fn}(${n})">${n}</button>`).join('')}
+      <button ${page >= pages ? 'disabled' : ''} onclick="${fn}(${page + 1})" aria-label="Keyingi">›</button>
+    </div></div>`;
+}
+function resultsGoPage(p) {
+  S.rPage = p; renderResults();
+  const t = document.querySelector('#adminContent .a-res-table'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Natijalar sahifasi uchun KPI chiplar
+function aChip(ic, c, val, label) {
+  return `<div class="a-chip" style="--c:${c};"><span class="a-kpi-ic">${icon(ic, 18)}</span><div style="min-width:0;"><b>${val}</b><span>${label}</span></div></div>`;
+}
+function questionsGoPage(p) {
+  S.qPage = p; renderQuestions();
+  const t = document.querySelector('#adminContent .q-search'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
