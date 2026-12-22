@@ -885,3 +885,20 @@ body.exam-locked #pg-exam { -webkit-user-select: none; user-select: none; }
 select.rep-in option { background: var(--bg2); color: var(--text); }
 .rep-tbl td { padding: 6px 8px; font-size: 12.5px; }
 .rep-tbl th { padding: 9px 8px; white-space: nowrap; }
+
+/* ===== SAVOL QIDIRUVI ===== */
+.q-search {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 13px;
+  padding: 0 14px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text3); transition: border .2s;
+}
+.q-search:focus-within { border-color: var(--blue); }
+.q-search input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text);
+  font: inherit; font-size: 14px; padding: 12px 0;
+}
+.q-search input::-webkit-search-cancel-button { display: none; }
+.q-search-count { font-size: 12.5px; color: var(--blue-light); white-space: nowrap; }
+.q-search-clear { background: none; border: none; color: var(--text3); cursor: pointer; display: flex; padding: 4px; border-radius: 6px; }
+.q-search-clear:hover { color: var(--text); background: var(--surface); }
+mark.q-hit { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 3px; padding: 0 1px; }

@@ -2601,6 +2601,8 @@ async function deleteResult(id) {
 function renderQuestions() {
   let qs = [...S.questions];
   if (S.qFilterDir) qs = qs.filter(q => q.dir === S.qFilterDir);
+  const qSearch = qSearchNorm(S.qSearch);
+  if (qSearch) qs = qs.filter(q => qSearchNorm([q.q, ...Object.values(q.opts || {})].join(' ')).includes(qSearch));
   const dirs = [...new Set(S.questions.map(q => q.dir))];
   const perPage = 15, total = qs.length, pages = Math.ceil(total / perPage);
   const paged = qs.slice((S.qPage - 1) * perPage, S.qPage * perPage);
@@ -2630,13 +2632,19 @@ function renderQuestions() {
         <button class="btn btn-primary btn-sm" onclick="showAddQ(null)">+ Savol qo'shish</button>
       </div>
     </div>
+    <div class="q-search">
+      ${icon('help', 16)}
+      <input id="q-search" type="search" placeholder="Savolni qidirish — savol yoki javob matnidan bir qismini yozing..." value="${escHtml(S.qSearch || '')}"
+        oninput="onQSearch(this)" autocomplete="off">
+      ${S.qSearch ? `<span class="q-search-count">${total} ta topildi</span><button class="q-search-clear" onclick="S.qSearch='';S.qPage=1;renderQuestions();" title="Tozalash">${icon('x', 14)}</button>` : ''}
+    </div>
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden;margin-bottom:13px;">
       <div style="overflow-x:auto;">
         <table class="tbl"><thead><tr><th>#</th><th>Yo'nalish</th><th>Savol</th><th>To'g'ri</th><th>Amal</th></tr></thead>
         <tbody>${paged.map((q, i) => `<tr>
           <td style="color:var(--text3);">${(S.qPage - 1) * perPage + i + 1}</td>
           <td><span style="font-size:11px;background:rgba(30,111,192,.1);color:var(--blue-light);padding:2px 7px;border-radius:5px;white-space:nowrap;">${q.dir}</span></td>
-          <td style="max-width:230px;"><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;">${q.q}</p></td>
+          <td style="max-width:${qSearch ? 520 : 230}px;"><p style="font-size:12px;${qSearch ? 'white-space:normal;line-height:1.5;' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}">${qSearch ? qSearchMark(q.q, S.qSearch) + (qSearchNorm(q.q).includes(qSearch) ? '' : ' <span style="color:var(--text3);font-size:11px;white-space:nowrap;">· javob variantida topildi</span>') : q.q}</p></td>
           <td><span style="width:27px;height:27px;background:rgba(34,197,94,.1);border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:var(--green);">${q.ans}</span></td>
           <td><div style="display:flex;gap:4px;">
             <button class="btn btn-secondary btn-sm" onclick="showAddQ(${q.id})" style="padding:4px 8px;font-size:11px;">${icon('pencil')}</button>
@@ -2648,6 +2656,38 @@ function renderQuestions() {
     ${pages > 1 ? `<div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">
       ${Array.from({ length: pages }, (_, i) => `<button onclick="S.qPage=${i + 1};renderQuestions()" style="width:32px;height:32px;border-radius:7px;font-size:12px;font-weight:700;border:1px solid var(--border);background:${S.qPage === i + 1 ? 'var(--blue)' : 'var(--surface2)'};color:${S.qPage === i + 1 ? 'white' : 'var(--text2)'};cursor:pointer;">${i + 1}</button>`).join('')}
     </div>`: ''}`;
+}
+
+// Qidiruv: katta-kichik harf, turli tutuq belgilari (o' o‘ oʻ) va ortiqcha bo'shliqlar farq qilmaydi
+const Q_APOS = /[\u2018\u2019\u02bb\u02bc`´]/g;
+function qSearchNorm(v) {
+  return String(v || '').toLowerCase().replace(Q_APOS, "'").replace(/\s+/g, ' ').trim();
+}
+function qSearchMark(text, query) {
+  const src = String(text || ''), nq = qSearchNorm(query);
+  if (!nq) return escHtml(src);
+  // Asl matndagi har bir belgini normallashtirib, topilgan joyning asl matndagi o'rnini aniqlaymiz
+  const map = [], chars = [];
+  for (let i = 0; i < src.length; i++) {
+    let c = src[i].toLowerCase().replace(Q_APOS, "'");
+    if (/\s/.test(c)) { if (!chars.length || chars[chars.length - 1] === ' ') continue; c = ' '; }
+    chars.push(c); map.push(i);
+  }
+  const at = chars.join('').indexOf(nq);
+  if (at < 0) return escHtml(src);
+  const start = map[at], end = map[at + nq.length - 1] + 1;
+  return escHtml(src.slice(0, start)) + '<mark class="q-hit">' + escHtml(src.slice(start, end)) + '</mark>' + escHtml(src.slice(end));
+}
+let qSearchTimer;
+function onQSearch(inp) {
+  const val = inp.value, pos = inp.selectionStart;
+  clearTimeout(qSearchTimer);
+  qSearchTimer = setTimeout(() => {
+    S.qSearch = val; S.qPage = 1;
+    renderQuestions();
+    const el = $('q-search');
+    if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
+  }, 200);
 }
 
 function showAddQ(editId) {
