@@ -449,17 +449,20 @@
   </div>
 
   <!-- ===== NATIJA SAHIFASI ===== -->
-  <div id="pg-result" class="page rail-bg"
-    style="align-items:center;justify-content:center;padding:24px 16px;padding-top:36px;">
-    <div style="width:100%;max-width:630px;">
+  <div id="pg-result" class="page lp rs">
+    <div class="lp-scene" aria-hidden="true">
+      <div class="lp-photo"></div>
+      <div class="lp-shade"></div>
+    </div>
+    <div class="lp-head-slot"></div>
+    <div class="rs-main">
       <div id="resultCard"></div>
-      <div style="display:flex;justify-content:center;gap:11px;margin-top:13px;flex-wrap:wrap;">
-        <div id="phase2-btn-container" style="flex:1;min-width:200px;display:none;">
-          <button class="btn btn-green" onclick="startPhase2Envelopes()" style="width:100%;font-size:16px;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-arrowCircle"/></svg> 2-Etapga
-            o'tish</button>
+      <div id="resSaveSlot"></div>
+      <div class="rs-actions">
+        <div id="phase2-btn-container" style="display:none;">
+          <button class="lp-cta rg-btn rs-p2" onclick="startPhase2Envelopes()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-arrowCircle"/></svg> <span id="txt-phase2-go">2-Etapga o'tish</span></button>
         </div>
-        <button class="btn btn-secondary" onclick="showPage('pg-lang')" style="min-width:200px;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-home"/></svg> <span
-            id="txt-home">Bosh sahifa</span></button>
+        <button class="rg-btn-o rs-home" onclick="showPage('pg-lang')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-home"/></svg> <span id="txt-home">Bosh sahifa</span></button>
       </div>
     </div>
   </div>

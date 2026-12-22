@@ -438,6 +438,7 @@ function pickLang(c) {
   selectLang(c);
   toggleLangMenu(null, false);
   if ($('pg-register') && $('pg-register').classList.contains('active')) { translateRegister(); updateStepBar(S.step || 1); }
+  if ($('pg-result') && $('pg-result').classList.contains('active')) renderResultView(false);
 }
 
 function toggleLangMenu(e, force) {
@@ -1709,7 +1710,8 @@ async function flushPendingResults() {
 }
 
 function setSaveStatus(state, retry) {
-  const card = $('resultCard'); if (!card) return;
+  const card = $('resSaveSlot') || $('resultCard'); if (!card) return;
+  S._saveSt = [state, retry];
   let el = $('save-status');
   if (!el) {
     el = document.createElement('div'); el.id = 'save-status';
@@ -1750,73 +1752,179 @@ function launchConfetti() {
   }
 }
 
+// Natija sahifasi matnlari (ball, formula va o'tish chegarasi bu yerda o'zgarmaydi — faqat ko'rinish)
+const RES_TXT = {
+  uz: { passedTitle: "TABRIKLAYMIZ! SIZ O'TDINGIZ", score: 'Sizning natijangiz', passMark: "O'tish bali", status: 'Holat', stPassed: "O'tdi", stFailed: 'Yiqildi',
+    correct: "To'g'ri", wrong: "Noto'g'ri", total: 'Jami savollar', of: 'dan', candT: "Nomzod ma'lumotlari", examT: "Imtihon ma'lumotlari",
+    name: 'F.I.Sh', jshir: 'JSHSHIR', dept: "Xo'jalik", dir: "Yo'nalish", spec: 'Mutaxassislik', pos: 'Lavozim', phone: 'Telefon',
+    date: 'Sana va vaqt', dur: 'Davomiyligi', tabs: 'Tabdan chiqish', min: 'daq', sec: 's', pdf: 'Natijani yuklab olish (PDF)',
+    fAll: 'Barchasi', fOk: "To'g'ri", fBad: "Noto'g'ri", fNone: 'Javob berilmagan', noAns: 'Javob berilmagan', empty: "Bu bo'limda savol yo'q", p2: "2-Etapga o'tish" },
+  uzb: { passedTitle: 'ТАБРИКЛАЙМИЗ! СИЗ ЎТДИНГИЗ', score: 'Сизнинг натижангиз', passMark: 'Ўтиш бали', status: 'Ҳолат', stPassed: 'Ўтди', stFailed: 'Йиқилди',
+    correct: 'Тўғри', wrong: 'Нотўғри', total: 'Жами саволлар', of: 'дан', candT: 'Номзод маълумотлари', examT: 'Имтиҳон маълумотлари',
+    name: 'Ф.И.Ш', jshir: 'ЖШШИР', dept: 'Хўжалик', dir: 'Йўналиш', spec: 'Мутахассислик', pos: 'Лавозим', phone: 'Телефон',
+    date: 'Сана ва вақт', dur: 'Давомийлиги', tabs: 'Табдан чиқиш', min: 'дақ', sec: 'с', pdf: 'Натижани юклаб олиш (PDF)',
+    fAll: 'Барчаси', fOk: 'Тўғри', fBad: 'Нотўғри', fNone: 'Жавоб берилмаган', noAns: 'Жавоб берилмаган', empty: 'Бу бўлимда савол йўқ', p2: '2-Этапга ўтиш' },
+  ru: { passedTitle: 'ПОЗДРАВЛЯЕМ! ВЫ СДАЛИ', score: 'Ваш результат', passMark: 'Проходной балл', status: 'Статус', stPassed: 'Сдал', stFailed: 'Не сдал',
+    correct: 'Правильно', wrong: 'Неправильно', total: 'Всего вопросов', of: 'из', candT: 'Данные кандидата', examT: 'Данные экзамена',
+    name: 'ФИО', jshir: 'ПИНФЛ', dept: 'Хозяйство', dir: 'Направление', spec: 'Специальность', pos: 'Должность', phone: 'Телефон',
+    date: 'Дата и время', dur: 'Длительность', tabs: 'Выход из вкладки', min: 'мин', sec: 'с', pdf: 'Скачать результат (PDF)',
+    fAll: 'Все', fOk: 'Правильные', fBad: 'Неправильные', fNone: 'Без ответа', noAns: 'Нет ответа', empty: 'В этом разделе нет вопросов', p2: 'Перейти ко 2-этапу' }
+};
+function rsT(k) { return (RES_TXT[S.lang] || RES_TXT.uz)[k]; }
+// Savol holati: ok — to'g'ri, none — javob berilmagan, bad — noto'g'ri javob
+function rsState(d) { return d.ok ? 'ok' : (d.userAns ? 'bad' : 'none'); }
+
 function showResult(r) {
+  S.lastResult = r;
+  S.resFilter = 'all';
+  S._saveSt = null;
+  if ($('resSaveSlot')) $('resSaveSlot').innerHTML = '';
   showPage('pg-result');
+  mountSharedHeaders();
   if (r.passed) setTimeout(launchConfetti, 250);
-  if ($('txt-retake')) $('txt-retake').textContent = t('retake');
+  renderResultView(true);
+}
+
+function renderResultView(animate) {
+  const r = S.lastResult; if (!r) return;
   if ($('txt-home')) $('txt-home').textContent = t('home');
-  const circ = 2 * Math.PI * 54, dash = circ - (r.pct / 100) * circ, color = r.passed ? '#22c55e' : '#ef4444';
+  if ($('txt-phase2-go')) $('txt-phase2-go').textContent = rsT('p2');
+  const pass = !!r.passed;
+  const R = 70, circ = 2 * Math.PI * R, target = circ - (Math.max(0, Math.min(100, r.pct)) / 100) * circ;
+  const det = r.detailed || [];
+  const cnt = { all: det.length, ok: 0, bad: 0, none: 0 };
+  det.forEach(d => cnt[rsState(d)]++);
+  const pd = findDeptForDir(r.dir);
+  const dept = pd || translateDirection(r.dir) || r.dir;
+  const dirName = pd ? (translateDirection(r.dir) || r.dir) : '';
+  const spec = r.sub && r.sub !== r.dir ? (translateDirection(r.sub) || r.sub) : '';
+  const dur = Math.floor((r.duration || 0) / 60) + ' ' + rsT('min') + ' ' + ((r.duration || 0) % 60) + ' ' + rsT('sec');
+  const row = (ic, k, v, cls) => `<div class="rs-row"><span class="rs-row-ic">${icon(ic, 16)}</span><span class="rs-row-k">${rsT(k)}</span><span class="rs-row-v${cls ? ' ' + cls : ''}">${escHtml(v || '—')}</span></div>`;
+  const filters = [['all', 'fAll'], ['ok', 'fOk'], ['bad', 'fBad'], ['none', 'fNone']];
+
   $('resultCard').innerHTML = `
-    <div style="background:${r.passed ? 'rgba(34,197,94,.06)' : 'rgba(239,68,68,.06)'};border:1px solid ${r.passed ? 'rgba(34,197,94,.3)' : 'rgba(239,68,68,.3)'};border-radius:20px;padding:22px;text-align:center;margin-bottom:13px;">
-      <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;margin-bottom:13px;">
-        <svg width="132" height="132" viewBox="0 0 132 132">
-          <circle cx="66" cy="66" r="54" fill="none" stroke="var(--border)" stroke-width="10"/>
-          <circle cx="66" cy="66" r="54" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dash}" transform="rotate(-90 66 66)"/>
+    <section class="rs-hero ${pass ? 'pass' : 'fail'}">
+      <div class="rs-ring" role="img" aria-label="${rsT('score')}: ${r.pct}%">
+        <svg viewBox="0 0 160 160" width="160" height="160" aria-hidden="true">
+          <circle class="rs-ring-bg" cx="80" cy="80" r="${R}"/>
+          <circle class="rs-ring-fg" id="rsRing" cx="80" cy="80" r="${R}" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${animate ? circ.toFixed(2) : target.toFixed(2)}" transform="rotate(-90 80 80)"/>
         </svg>
-        <div style="position:absolute;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-family:'Syne',sans-serif;font-size:${r.pct >= 100 ? 21 : 25}px;font-weight:800;letter-spacing:-.5px;color:${color};">${r.pct}%</span>
-          <span style="font-size:11px;color:var(--text3);">ball</span>
+        <div class="rs-ring-in"><b id="rsPct">${animate ? 0 : r.pct}%</b><span>${r.correct} / ${r.total}</span></div>
+      </div>
+      <div class="rs-hero-txt">
+        <div class="rs-badge">${icon(pass ? 'checkCircle' : 'xCircle', 22)}<span>${pass ? rsT('stPassed') : rsT('stFailed')}</span></div>
+        <h2 class="rs-title">${pass ? rsT('passedTitle') : t('failed')}</h2>
+        <p class="rs-msg">${t(pass ? 'passedMsg' : 'failedMsg')}</p>
+        <div class="rs-meta">
+          <span>${rsT('score')}: <b>${r.pct}%</b></span>
+          <span>${rsT('passMark')}: <b>71%</b></span>
         </div>
       </div>
-      <div style="color:${color};margin-bottom:9px;display:flex;justify-content:center;">${icon(r.passed ? 'checkCircle' : 'xCircle', 38)}</div>
-      <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:${color};margin-bottom:5px;">${t(r.passed ? 'passed' : 'failed')}</h2>
-      <p style="color:var(--text2);font-size:14px;">${t(r.passed ? 'passedMsg' : 'failedMsg')}</p>
-      <p style="color:var(--text3);font-size:12px;margin-top:4px;">${t('passScore')}</p>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:11px;">
-      <div class="stat-card" style="text-align:center;padding:13px;"><div style="font-size:22px;font-weight:800;color:var(--green);">${r.correct}</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">${t('correct')}</div></div>
-      <div class="stat-card" style="text-align:center;padding:13px;"><div style="font-size:22px;font-weight:800;color:var(--red);">${r.wrong}</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">${t('wrong')}</div></div>
-      <div class="stat-card" style="text-align:center;padding:13px;"><div style="font-size:22px;font-weight:800;color:var(--blue-light);">${r.total}</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">${t('total')}</div></div>
-    </div>
-    <div class="card" style="padding:13px;margin-bottom:11px;font-size:13px;">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-        ${(() => {
-          const pd = findDeptForDir(r.dir);
-          const xojalik = pd || translateDirection(r.dir);
-          const yonalish = pd ? translateDirection(r.dir) : null;
-          return [
-            [icon('user'), r.name], [icon('briefcase'), r.pos + ' (hozirda)'],
-            [icon('idcard'), 'JSHSHIR: ' + (r.jshir || '—')], [icon('phone'), r.phone],
-            [icon('building'), 'Xo\'jalik: ' + (xojalik || '—')],
-            ...(yonalish ? [[icon('target'), 'Yo\'nalish: ' + yonalish]] : []),
-            [icon('calendar'), r.date], [icon('clock'), Math.floor(r.duration / 60) + 'd ' + r.duration % 60 + 's'], [icon('alert'), 'Tab: ' + r.tabs]
-          ].map(([i, v]) => `<div style="display:flex;gap:5px;align-items:start;"><span>${i}</span><span style="color:var(--text2);font-size:12px;">${v || '—'}</span></div>`).join('');
-        })()}
+    </section>
+
+    <section class="rs-stats">
+      <div class="rs-stat ok"><span class="rs-stat-ic">${icon('check', 20)}</span><div><b>${r.correct}</b><span>${rsT('correct')}</span></div></div>
+      <div class="rs-stat bad"><span class="rs-stat-ic">${icon('x', 20)}</span><div><b>${r.wrong}</b><span>${rsT('wrong')}</span></div></div>
+      <div class="rs-stat tot"><span class="rs-stat-ic">${icon('clipboard', 20)}</span><div><b>${r.total}</b><span>${rsT('total')}</span></div></div>
+    </section>
+
+    <section class="rs-info">
+      <div class="rs-col">
+        <h3>${icon('user', 17)} ${rsT('candT')}</h3>
+        ${row('user', 'name', r.name)}
+        ${row('idcard', 'jshir', r.jshir, 'mono')}
+        ${row('building', 'dept', dept)}
+        ${dirName ? row('target', 'dir', dirName) : ''}
+        ${spec ? row('route', 'spec', spec) : ''}
+        ${row('briefcase', 'pos', r.pos)}
+        ${r.phone ? row('phone', 'phone', r.phone) : ''}
       </div>
-    </div>
-    <details>
-      <summary style="cursor:pointer;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text2);font-size:13px;list-style:none;display:flex;justify-content:space-between;">
-        <span>${t('detailTitle')} (${r.detailed.length})</span><span>▼</span>
-      </summary>
-      <div style="background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;max-height:340px;overflow-y:auto;">
-        ${r.detailed.map((d, i) => `<div style="padding:9px 12px;border-bottom:1px solid var(--border);display:flex;gap:9px;">
-          <span style="width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;background:${d.ok ? 'rgba(34,197,94,.15)' : 'rgba(239,68,68,.15)'};color:${d.ok ? 'var(--green)' : 'var(--red)'};">${d.ok ? icon('check',13) : icon('x',13)}</span>
-          <div style="flex:1;min-width:0;">
-            <p style="font-size:12px;margin-bottom:3px;">${i + 1}. ${d.q}</p>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;font-size:11px;">
-              <span style="padding:2px 7px;border-radius:5px;background:${d.ok ? 'rgba(34,197,94,.1)' : 'rgba(239,68,68,.1)'};color:${d.ok ? 'var(--green)' : 'var(--red)'};">${t('yourAnsLbl')} ${d.userAns || '—'}</span>
-              ${!d.ok ? `<span style="padding:2px 7px;border-radius:5px;background:rgba(34,197,94,.1);color:var(--green);">${t('corrAnsLbl')} ${d.correctAns}</span>` : ''}
-            </div>
-          </div>
-        </div>`).join('')}
+      <div class="rs-col">
+        <h3>${icon('clipboard', 17)} ${rsT('examT')}</h3>
+        ${row('calendar', 'date', r.date)}
+        ${row('clock', 'dur', dur)}
+        ${row('alert', 'tabs', String(r.tabs || 0))}
+        <div class="rs-row"><span class="rs-row-ic">${icon(pass ? 'checkCircle' : 'xCircle', 16)}</span><span class="rs-row-k">${rsT('status')}</span><span class="rs-row-v"><span class="rs-pill ${pass ? 'ok' : 'bad'}">${pass ? rsT('stPassed') : rsT('stFailed')}</span></span></div>
+        <button class="rg-btn-o rs-pdf" onclick="downloadMyResultPDF()">${icon('download', 18)} <span>${rsT('pdf')}</span></button>
+      </div>
+    </section>
+
+    <details class="rs-acc" id="rsAcc">
+      <summary><span class="rs-acc-ic">${icon('fileText', 18)}</span><span class="rs-acc-t">${t('detailTitle')} (${det.length})</span><span class="rs-chev">${icon('chevDown', 18)}</span></summary>
+      <div class="rs-acc-body">
+        <div class="rs-filters" role="tablist">
+          ${filters.map(([k, l]) => `<button type="button" role="tab" class="rs-filter${S.resFilter === k ? ' on' : ''}" data-f="${k}" aria-selected="${S.resFilter === k}" onclick="setResFilter('${k}')">${rsT(l)} <span>${cnt[k]}</span></button>`).join('')}
+        </div>
+        <div class="rs-qlist" id="rsQList"></div>
       </div>
     </details>`;
 
-  // 2-Bosqich tugmasini ko'rsatish yoki yashirish
+  renderResQuestions();
   const p2c = $('phase2-btn-container');
-  if (p2c) {
-    p2c.style.display = r.passed && hasPhase2(r.dir) ? 'block' : 'none';
+  if (p2c) p2c.style.display = pass && hasPhase2(r.dir) ? 'block' : 'none';
+  if (S._saveSt) setSaveStatus(S._saveSt[0], S._saveSt[1]);
+  if (animate) animateResultRing(target, r.pct);
+}
+
+function animateResultRing(target, pct) {
+  const ring = $('rsRing'), num = $('rsPct'); if (!ring || !num) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ring.style.strokeDashoffset = target; num.textContent = pct + '%'; return;
   }
+  requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = target; }));
+  const t0 = performance.now(), D = 1200;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    num.textContent = Math.round(pct * e) + '%';
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function setResFilter(f) {
+  S.resFilter = f;
+  document.querySelectorAll('#pg-result .rs-filter').forEach(b => {
+    const on = b.dataset.f === f; b.classList.toggle('on', on); b.setAttribute('aria-selected', on);
+  });
+  renderResQuestions();
+}
+
+function renderResQuestions() {
+  const r = S.lastResult, list = $('rsQList'); if (!r || !list) return;
+  const f = S.resFilter || 'all';
+  const items = (r.detailed || []).map((d, i) => ({ d, i, st: rsState(d) })).filter(x => f === 'all' || x.st === f);
+  if (!items.length) { list.innerHTML = `<div class="rs-empty">${rsT('empty')}</div>`; return; }
+  const optTxt = (d, k) => d.opts && k && d.opts[k] ? ' — ' + escHtml(d.opts[k]) : '';
+  list.innerHTML = items.map(({ d, i, st }) => {
+    const ic = st === 'ok' ? 'check' : st === 'bad' ? 'x' : 'help';
+    const keys = d.opts ? Object.keys(d.opts).filter(k => d.opts[k] != null && d.opts[k] !== '') : [];
+    return `<div class="rs-q ${st}">
+      <button type="button" class="rs-q-head" onclick="this.parentNode.classList.toggle('open')" aria-expanded="false">
+        <span class="rs-q-num">${i + 1}</span>
+        <span class="rs-q-main">
+          <span class="rs-q-text">${escHtml(d.q)}</span>
+          <span class="rs-q-tags">
+            <span class="rs-tag ${st === 'ok' ? 'ok' : st === 'bad' ? 'bad' : 'none'}">${t('yourAnsLbl')} <b>${d.userAns ? escHtml(d.userAns) : rsT('noAns')}</b></span>
+            ${st !== 'ok' ? `<span class="rs-tag ok">${t('corrAnsLbl')} <b>${escHtml(d.correctAns)}</b></span>` : ''}
+          </span>
+        </span>
+        <span class="rs-q-st">${icon(ic, 16)}</span>
+        <span class="rs-chev">${icon('chevDown', 16)}</span>
+      </button>
+      <div class="rs-q-body">
+        ${keys.length ? `<div class="rs-opts">${keys.map(k => {
+          const isC = k === d.correctAns, isU = k === d.userAns;
+          return `<div class="rs-opt${isC ? ' correct' : ''}${isU && !isC ? ' chosen' : ''}"><span class="rs-opt-l">${escHtml(k)}</span><span class="rs-opt-t">${escHtml(d.opts[k])}</span>${isC ? `<span class="rs-opt-m">${icon('check', 15)}</span>` : isU ? `<span class="rs-opt-m">${icon('x', 15)}</span>` : ''}</div>`;
+        }).join('')}</div>` : `<div class="rs-opts-plain"><span>${t('yourAnsLbl')} ${d.userAns ? escHtml(d.userAns) + optTxt(d, d.userAns) : rsT('noAns')}</span>${st !== 'ok' ? `<span>${t('corrAnsLbl')} ${escHtml(d.correctAns)}${optTxt(d, d.correctAns)}</span>` : ''}</div>`}
+      </div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.rs-q-head').forEach(b => b.addEventListener('click', () => b.setAttribute('aria-expanded', b.parentNode.classList.contains('open'))));
+}
+
+// Imtihon topshiruvchining o'z natijasi — admin paneldagi bilan bir xil PDF (qoidabuzarlik tahlilisiz)
+function downloadMyResultPDF() {
+  if (S.lastResult) openResultPDF(S.lastResult, { examinee: true });
 }
 
 // ===== ADMIN =====
@@ -2690,6 +2798,12 @@ async function downloadPDF(id) {
     const full = await loadFullResultFromSupabase(id);
     if (full.success) Object.assign(r, full.data);
   }
+  openResultPDF(r);
+}
+
+// opts.examinee — imtihon topshiruvchiga: qoidabuzarlik jurnali va chiqishlar tahlili ko'rsatilmaydi
+function openResultPDF(r, opts) {
+  opts = opts || {};
   const win = window.open('', '_blank', 'width=900,height=700');
   if (!win) { toast('Popup bloklangan! Ruxsat bering.', 'var(--red)'); return; }
   const sc = r.passed ? '#16a34a' : '#dc2626';
@@ -2712,7 +2826,7 @@ async function downloadPDF(id) {
   });
   const vs = violationSummary(r);
   const vCell = 'border:1px solid #e5e7eb;padding:3px 7px;font-size:9px;';
-  const vRows = vs.legacy ? '' : r.violations.events.map(e => `<tr style="${e.short ? 'color:#9ca3af;' : ''}">
+  const vRows = vs.legacy || opts.examinee ? '' : r.violations.events.map(e => `<tr style="${e.short ? 'color:#9ca3af;' : ''}">
     <td style="${vCell}width:60px;font-family:monospace;">${violationClock(r.violations, e.s)}</td>
     <td style="${vCell}">${VIOL_LABELS[e.t] || e.t}${(() => {
       const an = analyzeAway(e);
@@ -2791,7 +2905,7 @@ body{font-family:Arial,sans-serif;font-size:10px;color:#111827;background:#fff;p
   <div class="sbox" style="border-color:#fecaca;background:#fff1f2;"><div class="snum" style="color:#dc2626;">${r.wrong}</div><div class="slbl">✗ Noto'g'ri</div></div>
   <div class="sbox" style="border-color:#bfdbfe;background:#eff6ff;"><div class="snum" style="color:#1e3a8a;">${r.total}</div><div class="slbl">Jami</div></div>
   <div class="sbox" style="border-color:#e5e7eb;background:#f9fafb;"><div class="snum" style="color:#374151;">${Math.floor(r.duration / 60)}m${r.duration % 60}s</div><div class="slbl">⏱ Vaqt</div></div>
-  ${vs.level !== 'green' ? `<div class="sbox" style="border-color:#fed7aa;background:#fff7ed;"><div class="snum" style="color:#ea580c;">${vs.away}</div><div class="slbl">⚠️ Chiqish${vs.legacy ? '' : ' · ' + fmtSec(vs.awaySec)}</div></div>` : ''}
+  ${vs.level !== 'green' && !opts.examinee ? `<div class="sbox" style="border-color:#fed7aa;background:#fff7ed;"><div class="snum" style="color:#ea580c;">${vs.away}</div><div class="slbl">⚠️ Chiqish${vs.legacy ? '' : ' · ' + fmtSec(vs.awaySec)}</div></div>` : ''}
 </div>
 ${vRows ? `<div class="stit" style="border-left-color:#ea580c;color:#9a3412;background:#fff7ed;">QOIDABUZARLIKLAR JURNALI (${r.violations.events.length} ta${vs.ext ? ' · ikkinchi monitor ulangan' : ''})</div>
 <table class="qt" style="margin-bottom:7px;"><tbody>${vRows}</tbody></table>` : ''}
