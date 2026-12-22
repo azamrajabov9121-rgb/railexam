@@ -322,11 +322,9 @@ if (savedTheme === 'light') document.documentElement.setAttribute('data-theme', 
 
 // Tugma keyingi holatni ko'rsatadi: qorong'i temada quyosh ("yorug'ga o'tish")
 function applyThemeButton(theme) {
-  const icon = document.getElementById('btn-theme-icon');
-  const label = document.getElementById('btn-theme-label');
   const isLight = theme === 'light';
-  if (icon) icon.setAttribute('href', isLight ? '#ic-moon' : '#ic-sun');
-  if (label) label.textContent = isLight ? 'Qorong\'i tema' : 'Yorug\' tema';
+  document.querySelectorAll('.js-theme-icon').forEach(i => i.setAttribute('href', isLight ? '#ic-moon' : '#ic-sun'));
+  document.querySelectorAll('.js-theme-label').forEach(l => { l.textContent = isLight ? 'Qorong\'i tema' : 'Yorug\' tema'; });
 }
 
 function toggleTheme() {
@@ -415,23 +413,45 @@ function initLangPage() {
       <span class="lp-txt"><span class="lp-name">${l.lang}</span><span class="lp-lsub">${l.sub}</span></span>
       <span class="lp-radio" aria-hidden="true">${check}</span>
     </button>`).join('');
-  const menu = $('lpLangMenu');
-  if (menu) menu.innerHTML = Object.entries(L).map(([c, l]) => `<button role="menuitem" class="${S.lang === c ? 'on' : ''}" onclick="selectLang('${c}');toggleLangMenu(null,false)">${getFlagSVG(c)}<span>${l.lang}</span>${S.lang === c ? '<span class="lp-mk">✓</span>' : ''}</button>`).join('');
-  const code = $('lpLangCode'); if (code) code.textContent = LANG_CODE[S.lang] || S.lang.toUpperCase();
+  mountSharedHeaders();
+  const items = Object.entries(L).map(([c, l]) => `<button role="menuitem" class="${S.lang === c ? 'on' : ''}" onclick="pickLang('${c}')">${getFlagSVG(c)}<span>${l.lang}</span>${S.lang === c ? '<span class="lp-mk">✓</span>' : ''}</button>`).join('');
+  document.querySelectorAll('.lp-lang-menu').forEach(m => { m.innerHTML = items; });
+  document.querySelectorAll('.js-lang-code').forEach(el => { el.textContent = LANG_CODE[S.lang] || S.lang.toUpperCase(); });
   const cont = $('txt-lang-continue'); if (cont) cont.textContent = t('cont');
   const hint = $('txt-lang-hint'); if (hint) hint.textContent = t('langHint');
 }
 
+// Yuqori panel bosh sahifada yoziladi, ro'yxatdan o'tish sahifasiga nusxa olinadi —
+// ikkala sahifada bir xil ko'rinadi va bir xil ishlaydi.
+function mountSharedHeaders() {
+  const src = document.querySelector('#pg-lang .lp-head');
+  document.querySelectorAll('.lp-head-slot').forEach(slot => {
+    if (!src || slot.firstChild) return;
+    const h = src.cloneNode(true);
+    h.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    slot.appendChild(h);
+  });
+}
+
+// Panel orqali til almashtirilsa, kiritilgan ma'lumotlar o'chmaydi
+function pickLang(c) {
+  selectLang(c);
+  toggleLangMenu(null, false);
+  if ($('pg-register') && $('pg-register').classList.contains('active')) { translateRegister(); updateStepBar(S.step || 1); }
+}
+
 function toggleLangMenu(e, force) {
   if (e) e.stopPropagation();
-  const m = $('lpLangMenu'), b = $('lpLangBtn'); if (!m) return;
-  const open = typeof force === 'boolean' ? force : !m.classList.contains('open');
-  m.classList.toggle('open', open);
-  if (b) b.setAttribute('aria-expanded', String(open));
+  const dd = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.lp-lang-dd') : null;
+  document.querySelectorAll('.lp-lang-dd').forEach(d => {
+    const m = d.querySelector('.lp-lang-menu'), b = d.querySelector('.lp-btn');
+    const open = d === dd ? (typeof force === 'boolean' ? force : !m.classList.contains('open')) : false;
+    m.classList.toggle('open', open);
+    if (b) b.setAttribute('aria-expanded', String(open));
+  });
 }
 document.addEventListener('click', e => {
-  const m = document.getElementById('lpLangMenu');
-  if (m && m.classList.contains('open') && !e.target.closest('.lp-lang-dd')) toggleLangMenu(null, false);
+  if (!e.target.closest('.lp-lang-dd') && document.querySelector('.lp-lang-menu.open')) toggleLangMenu(null, false);
 });
 
 // Bosh sahifa fonida yengil parallaks (faqat sichqoncha bilan, harakat kamaytirilmagan bo'lsa)
@@ -482,6 +502,10 @@ document.addEventListener('keydown', e => {
 
 // ===== RO'YXATDAN O'TISH =====
 function initRegister() {
+  translateRegister();
+  resetRegisterForm();
+}
+function translateRegister() {
   $('txt-back-lang').textContent = t('back');
   $('txt-register-title').textContent = t('reg');
   $('lbl-name').textContent = t('name');
@@ -498,7 +522,15 @@ function initRegister() {
   $('txt-dir-desc').textContent = t('dirD');
   $('txt-start-btn').textContent = t('cont');
   $('txt-continue').textContent = t('cont');
-
+  const s1 = $('txt-step1-title'); if (s1) s1.textContent = '1. ' + ({ uz: "Shaxsiy ma'lumotlar", uzb: "Шахсий маълумотлар", ru: 'Личные данные' }[S.lang] || "Shaxsiy ma'lumotlar");
+  // "Ortga" tugmalari
+  document.querySelectorAll('#pg-register .rg-back').forEach(btn => {
+    btn.textContent = '← ' + (S.lang === 'ru' ? 'Назад' : (S.lang === 'uzb' ? 'Ортга' : 'Ortga'));
+  });
+  const toifaH4 = document.querySelector('#toifaSection h4');
+  if (toifaH4) toifaH4.textContent = S.lang === 'ru' ? 'Выберите категорию' : (S.lang === 'uzb' ? 'Тоифани танланг' : 'Toifani tanlang');
+}
+function resetRegisterForm() {
   // Yangi ro'yxat = yangi xodim. Oldingi xodimdan hech narsa qolmasligi kerak:
   // uning surati keyingisi kamerani o'tkazib yuborsa, natijasiga yopishib qolardi.
   S.userName = ''; S.userPos = ''; S.userJshir = ''; S.userPhone = ''; S.userPhoto = '';
@@ -510,19 +542,6 @@ function initRegister() {
   });
   const jc = $('jshir-cnt'); if (jc) jc.textContent = '0/14';
   refreshStep1State();   // maydonlar tozalangandan KEYIN — aks holda tugma faol qolardi
-
-  // Translate "Ortga" buttons dynamically
-  document.querySelectorAll('button').forEach(btn => {
-    if (btn.textContent.includes('Ortga')) {
-      btn.innerHTML = '← ' + (S.lang === 'ru' ? 'Назад' : (S.lang === 'uzb' ? 'Ортга' : 'Ortga'));
-    }
-  });
-
-  // Translate Toifa section header dynamically
-  const toifaH4 = document.querySelector('#toifaSection h4');
-  if (toifaH4) {
-    toifaH4.textContent = S.lang === 'ru' ? 'Выберите категорию' : (S.lang === 'uzb' ? 'Тоифани танланг' : 'Toifani tanlang');
-  }
 
   showStep(1); initDirList(); updateStepBar(1);
 }
@@ -541,8 +560,8 @@ function updateStepBar(a) {
   const showFour = S.direction === "Tashish va bekatlar ishlari xo'jaligi" || a >= 4;
   const total = showFour ? 4 : 3;
   $('stepBar').innerHTML = Array.from({ length: total }, (_, i) => i + 1).map(s => `
-    <div style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;transition:all .3s;background:${a >= s ? 'var(--blue)' : 'var(--surface2)'};color:${a >= s ? 'white' : 'var(--text3)'};">${s}</div>
-    ${s < total ? `<div style="width:24px;height:2px;background:${a > s ? 'var(--blue)' : 'var(--border)'};transition:background .3s;"></div>` : ''}`).join('');
+    <div class="rg-step ${a === s ? 'on' : a > s ? 'done' : ''}" ${a === s ? 'aria-current="step"' : ''}>${s}</div>
+    ${s < total ? `<div class="rg-line ${a > s ? 'done' : ''}"></div>` : ''}`).join('');
 }
 // ===== 1-QADAM: MAYDONLARNI TEKSHIRISH =====
 // ===== TELEFON RAQAM =====

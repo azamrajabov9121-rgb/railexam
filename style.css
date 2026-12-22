@@ -1233,7 +1233,7 @@ body.admin-mode .btn-sm { padding: 8px 13px; }
 /* =====================================================================
    BOSH SAHIFA (TIL TANLASH) — KINEMATIK TUNGI TEMIR YO'L SAHNASI
    ===================================================================== */
-#pg-lang.lp {
+.page.lp {
   --lp-bg: #030916; --lp-navy: #071A3B; --lp-card: rgba(12, 28, 56, .62); --lp-blue: #1677FF; --lp-blue2: #36A0FF;
   --lp-gold: #D6AA42; --lp-text: #F5F8FF; --lp-text2: #94A9C9; --lp-line: rgba(80, 140, 230, .28);
   --mx: 0; --my: 0;
@@ -1242,7 +1242,7 @@ body.admin-mode .btn-sm { padding: 8px 13px; }
   font-family: 'Inter', 'Manrope', system-ui, sans-serif;
   transition: background-color .4s ease, color .4s ease;
 }
-body.has-banner #pg-lang.lp { min-height: calc(100vh - var(--banner-h)); }
+body.has-banner .page.lp { min-height: calc(100vh - var(--banner-h)); }
 
 /* --- sahna --- */
 .lp-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; user-select: none; }
@@ -1413,7 +1413,7 @@ body.has-banner #pg-lang.lp { min-height: calc(100vh - var(--banner-h)); }
 }
 
 /* --- yorug' tema --- */
-[data-theme="light"] #pg-lang.lp {
+[data-theme="light"] .page.lp {
   --lp-bg: #EEF4FD; --lp-card: rgba(255, 255, 255, .82); --lp-text: #0B1B3A; --lp-text2: #4F6489; --lp-line: rgba(22, 119, 255, .22);
 }
 [data-theme="light"] .lp-sky {
@@ -1517,3 +1517,90 @@ body.has-banner #pg-lang.lp { min-height: calc(100vh - var(--banner-h)); }
   background: linear-gradient(180deg, rgba(240, 246, 255, .94) 0%, rgba(240, 246, 255, .86) 48%, rgba(240, 246, 255, .25) 72%, rgba(240, 246, 255, 0) 88%);
 }
 [data-theme="light"] .lp-hint { background: rgba(255, 255, 255, .88); padding: 6px 12px; border-radius: 10px; color: #33476B; }
+
+/* =====================================================================
+   RO'YXATDAN O'TISH — bosh sahifa bilan bir xil fon, panel va tokenlar
+   ===================================================================== */
+.page.lp {
+  --rg-card: rgba(10, 28, 58, .88);
+  --rg-border: rgba(80, 160, 255, .35);
+  --rg-inp: rgba(6, 21, 47, .72);
+  --rg-inp-border: rgba(80, 160, 255, .28);
+}
+[data-theme="light"] .page.lp {
+  --rg-card: rgba(255, 255, 255, .92);
+  --rg-border: rgba(22, 119, 255, .28);
+  --rg-inp: #ffffff;
+  --rg-inp-border: rgba(22, 119, 255, .25);
+}
+#pg-register .lp-scene { position: fixed; }
+.rg-main { position: relative; z-index: 2; width: 100%; max-width: 440px; margin: 0 auto; padding: 4px 16px 48px; flex: 1; }
+.rg-top { text-align: center; margin-bottom: 18px; }
+.rg-backlang {
+  background: none; border: none; cursor: pointer; color: var(--lp-text2); font: 500 13px 'Inter', sans-serif;
+  padding: 6px 12px; border-radius: 8px; transition: color .2s;
+}
+.rg-backlang:hover { color: var(--lp-blue2); }
+.rg-titlebar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+.rg-titlebar img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(214, 170, 66, .35)); }
+.rg-titlebar h2 { font: 700 26px 'Inter', sans-serif; letter-spacing: -.01em; color: var(--lp-text); }
+.rg-steps { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.rg-step {
+  width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 13px 'Inter', sans-serif; color: var(--lp-text2);
+  background: rgba(155, 174, 204, .16); border: 1px solid rgba(155, 174, 204, .25); transition: all .3s;
+}
+.rg-step.on { background: var(--lp-blue); border-color: var(--lp-blue2); color: #fff; box-shadow: 0 0 0 4px rgba(22, 119, 255, .18), 0 0 16px rgba(22, 119, 255, .6); }
+.rg-step.done { background: rgba(22, 119, 255, .35); border-color: rgba(54, 160, 255, .6); color: #fff; }
+.rg-line { width: 28px; height: 2px; border-radius: 2px; background: rgba(155, 174, 204, .25); transition: background .3s; }
+.rg-line.done { background: var(--lp-blue2); }
+
+/* Shisha karta (barcha qadamlar) */
+#pg-register .card {
+  background: var(--rg-card); border: 1px solid var(--rg-border); border-radius: 16px; padding: 24px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06);
+  color: var(--lp-text); font-family: 'Inter', sans-serif;
+}
+#pg-register .card::before { display: none; }
+#pg-register .card:hover { border-color: var(--rg-border); }
+#pg-register .card h3, #pg-register .card h4 { font-family: 'Inter', sans-serif !important; }
+.rg-h { font-weight: 700; font-size: 18px; margin-bottom: 16px; color: var(--lp-text); }
+.rg-fields { display: flex; flex-direction: column; gap: 14px; }
+#pg-register .lbl { color: var(--lp-text2); font-size: 13px; font-weight: 500; margin-bottom: 7px; }
+.rg-field { position: relative; }
+.rg-field .rg-ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--lp-text2); pointer-events: none; transition: color .2s; }
+.rg-field:focus-within .rg-ic { color: var(--lp-blue2); }
+#pg-register .inp {
+  height: 46px; padding: 0 14px 0 44px; border-radius: 10px; font: 500 14.5px 'Inter', sans-serif;
+  background: var(--rg-inp); border: 1px solid var(--rg-inp-border); color: var(--lp-text);
+}
+#pg-register .inp::placeholder { color: rgba(155, 174, 204, .7); }
+#pg-register .inp:focus { border-color: var(--lp-blue2); box-shadow: 0 0 0 3px rgba(22, 119, 255, .2); }
+#pg-register .inp.err { border-color: rgba(240, 82, 97, .75); }
+#pg-register .jshir-counter { color: var(--lp-text2); }
+.rg-cta { max-width: none; margin-top: 6px; animation: none; }
+.rg-cta:disabled {
+  cursor: not-allowed; filter: none; transform: none; color: rgba(245, 248, 255, .55);
+  background: linear-gradient(135deg, rgba(54, 160, 255, .35), rgba(22, 119, 255, .35)); box-shadow: none;
+}
+.rg-cta:disabled .ic { transform: none; }
+.rg-back {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
+  background: var(--rg-inp); border: 1px solid var(--rg-inp-border); color: var(--lp-text2); font: 500 13px 'Inter', sans-serif; transition: all .2s;
+}
+.rg-back:hover { border-color: var(--lp-blue2); color: var(--lp-text); }
+#pg-register .btn { font-family: 'Inter', sans-serif; border-radius: 12px; }
+#pg-register .btn-primary { background: linear-gradient(135deg, #36A0FF, #1677FF 55%, #0F5FE0); box-shadow: 0 8px 24px rgba(22, 119, 255, .4); }
+
+/* Yorug' tema: ro'yxatdan o'tish */
+[data-theme="light"] #pg-register .card { box-shadow: 0 20px 50px rgba(20, 50, 100, .18); }
+[data-theme="light"] .rg-step:not(.on):not(.done) { background: #fff; }
+[data-theme="light"] .rg-cta:disabled { color: rgba(255, 255, 255, .85); background: linear-gradient(135deg, rgba(54, 160, 255, .5), rgba(22, 119, 255, .5)); }
+
+@media (max-width: 760px) {
+  .rg-main { padding: 0 12px 32px; max-width: 480px; }
+  .rg-titlebar h2 { font-size: 22px; }
+  .rg-titlebar img { width: 30px; height: 30px; }
+  #pg-register .card { padding: 18px; }
+}

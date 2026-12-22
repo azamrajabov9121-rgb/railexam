@@ -215,8 +215,8 @@
       </div>
       <div class="lp-actions">
         <button id="btn-theme" class="lp-btn" onclick="toggleTheme()">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-sun" id="btn-theme-icon" /></svg>
-          <span id="btn-theme-label" class="lp-btn-txt">Yorug' tema</span>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-sun" id="btn-theme-icon" class="js-theme-icon" /></svg>
+          <span id="btn-theme-label" class="lp-btn-txt js-theme-label">Yorug' tema</span>
         </button>
         <button class="lp-btn" onclick="openAdmin()" aria-label="Admin panel">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-shield" /></svg>
@@ -225,7 +225,7 @@
         <div class="lp-lang-dd">
           <button class="lp-btn" id="lpLangBtn" onclick="toggleLangMenu(event)" aria-haspopup="true" aria-expanded="false" aria-label="Til">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe" /></svg>
-            <span id="lpLangCode">UZ</span>
+            <span id="lpLangCode" class="js-lang-code">UZ</span>
             <svg class="ic" style="width:14px;height:14px;" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-chevDown" /></svg>
           </button>
           <div class="lp-lang-menu" id="lpLangMenu" role="menu"></div>
@@ -252,40 +252,38 @@
   </div>
 
   <!-- ===== RO'YXATDAN O'TISH ===== -->
-  <div id="pg-register" class="page rail-bg"
-    style="align-items:center;justify-content:center;padding:24px;padding-top:30px;">
-    <div style="width:100%;max-width:500px;position:relative;z-index:1;">
-      <div style="text-align:center;margin-bottom:22px;">
-        <button onclick="showPage('pg-lang')"
-          style="color:var(--text3);font-size:13px;cursor:pointer;background:none;border:none;margin-bottom:10px;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;transition:color .2s;"
-          onmouseover="this.style.color='var(--blue-light)'" onmouseout="this.style.color='var(--text3)'">← <span
-            id="txt-back-lang">Tilni o'zgartirish</span></button>
-        <div style="display:flex;align-items:center;justify-content:center;gap:9px;">
-          <img src="img/Uzbek_Railways.svg.png" alt="O'zbekiston Temir Yo'llari"
-            style="width: 30px; height: 30px; object-fit: contain;">
-          <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;" id="txt-register-title">Ro'yxatdan
-            o'tish</h2>
+  <div id="pg-register" class="page lp">
+    <div class="lp-scene" aria-hidden="true">
+      <div class="lp-photo"></div>
+      <div class="lp-shade"></div>
+    </div>
+    <div class="lp-head-slot"></div>
+    <div class="rg-main">
+      <div class="rg-top">
+        <button class="rg-backlang" onclick="showPage('pg-lang')">← <span id="txt-back-lang">Tilni o'zgartirish</span></button>
+        <div class="rg-titlebar">
+          <img src="img/Uzbek_Railways.svg.png" alt="O'zbekiston Temir Yo'llari">
+          <h2 id="txt-register-title">Ro'yxatdan o'tish</h2>
         </div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:7px;margin-top:26px;" id="stepBar"></div>
+        <div class="rg-steps" id="stepBar"></div>
       </div>
       <!-- STEP 1 -->
       <div id="step1" class="card">
-        <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:16px;font-size:16px;">1. Shaxsiy
-          ma'lumotlar</h3>
-        <div style="display:flex;flex-direction:column;gap:13px;">
+        <h3 class="rg-h" id="txt-step1-title">1. Shaxsiy ma'lumotlar</h3>
+        <div class="rg-fields">
           <div>
-            <label class="lbl" id="lbl-name">F.I.Sh (To'liq ism)</label>
-            <input class="inp" id="inp-name" placeholder="Karimov Jasur Alievich" type="text" autocomplete="name" />
+            <label class="lbl" id="lbl-name" for="inp-name">F.I.Sh (To'liq ism)</label>
+            <div class="rg-field"><svg class="ic rg-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-user"/></svg><input class="inp" id="inp-name" placeholder="Karimov Jasur Alievich" type="text" autocomplete="name" /></div>
             <div class="field-err" id="err-name"></div>
           </div>
           <div>
-            <label class="lbl" id="lbl-pos">Lavozim</label>
-            <input class="inp" id="inp-pos" placeholder="Lokomotiv haydovchisi" type="text" />
+            <label class="lbl" id="lbl-pos" for="inp-pos">Lavozim</label>
+            <div class="rg-field"><svg class="ic rg-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-briefcase"/></svg><input class="inp" id="inp-pos" placeholder="Lokomotiv haydovchisi" type="text" /></div>
             <div class="field-err" id="err-pos"></div>
           </div>
           <div>
-            <label class="lbl" id="lbl-jshir">JSHSHIR (14 raqam)</label>
-            <div class="jshir-wrap">
+            <label class="lbl" id="lbl-jshir" for="inp-jshir">JSHSHIR (14 raqam)</label>
+            <div class="jshir-wrap rg-field"><svg class="ic rg-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-idcard"/></svg>
               <input class="inp" id="inp-jshir" placeholder="00000000000000" type="text" inputmode="numeric"
                 maxlength="14" autocomplete="off"
                 oninput="this.value=this.value.replace(/\D/g,'').slice(0,14);var c=document.getElementById('jshir-cnt');if(c)c.textContent=this.value.length+'/14';"
@@ -295,23 +293,20 @@
             <div class="field-err" id="err-jshir"></div>
           </div>
           <div>
-            <label class="lbl" id="lbl-phone">Telefon</label>
-            <input class="inp" id="inp-phone" placeholder="+998 90 123 45 67" type="tel" inputmode="numeric" autocomplete="tel"
+            <label class="lbl" id="lbl-phone" for="inp-phone">Telefon</label>
+            <div class="rg-field"><svg class="ic rg-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-phone"/></svg><input class="inp" id="inp-phone" placeholder="+998 90 123 45 67" type="tel" inputmode="numeric" autocomplete="tel"
               maxlength="17" oninput="formatPhoneInput(this)" onfocus="if(!this.value)this.value='+998 '"
-              onblur="if(this.value.trim()==='+998')this.value=''" />
+              onblur="if(this.value.trim()==='+998')this.value=''" /></div>
             <div class="field-err" id="err-phone"></div>
           </div>
-          <button class="btn btn-primary" id="btn-step1" onclick="goStep2()" style="width:100%;margin-top:3px;"><span
-              id="txt-continue">Davom etish</span> →</button>
+          <button class="lp-cta rg-cta" id="btn-step1" onclick="goStep2()"><span id="txt-continue">Davom etish</span>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>
       <!-- STEP 2 KAMERA -->
       <div id="step2" style="display:none;" class="card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-          <button onclick="showStep(1)"
-            style="display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:13px;cursor:pointer;padding:6px 12px;border-radius:9px;transition:all .2s;"
-            onmouseover="this.style.background='rgba(30,111,192,.2)';this.style.color='var(--text)'"
-            onmouseout="this.style.background='var(--surface2)';this.style.color='var(--text2)'">← Ortga</button>
+          <button class="rg-back" onclick="showStep(1)">← Ortga</button>
           <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;" id="txt-cam-title">2. Kamera</h3>
         </div>
         <p style="color:var(--text2);font-size:14px;margin-bottom:13px;" id="txt-cam-desc">Imtihon uchun rasm oling</p>
@@ -344,10 +339,7 @@
       <!-- STEP 3 YO'NALISH -->
       <div id="step3" style="display:none;" class="card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-          <button onclick="showStep(2)"
-            style="display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:13px;cursor:pointer;padding:6px 12px;border-radius:9px;transition:all .2s;"
-            onmouseover="this.style.background='rgba(30,111,192,.2)';this.style.color='var(--text)'"
-            onmouseout="this.style.background='var(--surface2)';this.style.color='var(--text2)'">← Ortga</button>
+          <button class="rg-back" onclick="showStep(2)">← Ortga</button>
           <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;" id="txt-dir-title">3. Yo'nalishni
             tanlang</h3>
         </div>
@@ -362,10 +354,7 @@
       <!-- STEP 4 SUBDIR / BOSHLASH -->
       <div id="step4" style="display:none;" class="card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-          <button onclick="showStep(3)"
-            style="display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:13px;cursor:pointer;padding:6px 12px;border-radius:9px;transition:all .2s;"
-            onmouseover="this.style.background='rgba(30,111,192,.2)';this.style.color='var(--text)'"
-            onmouseout="this.style.background='var(--surface2)';this.style.color='var(--text2)'">← Ortga</button>
+          <button class="rg-back" onclick="showStep(3)">← Ortga</button>
           <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;" id="txt-subdir-title">4.
             Mutaxassislikni tanlang</h3>
         </div>
