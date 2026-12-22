@@ -249,7 +249,7 @@ const L = {
     errFill: "Barcha maydonlarni to'ldiring!", errJshir: "JSHSHIR 14 ta raqam bo'lishi kerak!", errPhone: "Telefon raqamni to'liq kiriting: +998 XX XXX XX XX", errPhoneCode: "Operator kodi noto'g'ri (masalan: 90, 91, 93, 94, 97, 99, 33, 88)", errDir: "Yo'nalishni tanlang!", errSub: "Mutaxassislikni tanlang!", errToifa: "Toifani tanlang (3-toifa yoki 4-toifa)!", errNoQ: "Bu yo'nalish uchun hali savollar qo'shilmagan!",
     tabDesc: "Bu holat qayd etildi.", tabBtn: "Imtihonga qaytish", saveSaving: "Natija bazaga yuborilmoqda...", saveOk: "Natija bazaga saqlandi", saveFail: "Natija bazaga yuborilmadi. U shu kompyuterda saqlab qo'yildi va sayt qayta ochilganda avtomatik yuboriladi. Iltimos, mas'ul xodimga xabar bering.", saveLost: "Natija bazaga yuborilmadi. Sahifani yopmang va mas'ul xodimni chaqiring.", saveRetry: "Qayta yuborish", fsOff: "Imtihon to'liq ekran rejimida o'tkaziladi. Chiqish qayd etiladi.", fsBack: "To'liq ekranga o'tish", blocked: "Bu amal imtihon paytida taqiqlangan va qayd etildi", warnLeft: "ta savol javobsiz!", warnAll: "Barcha savollarga javob berildi.",
     detailTitle: "Savol-javoblar", yourAnsLbl: "Siz:", corrAnsLbl: "To'g'ri:",
-    langHint: "Maslahat: tilni 1–3 raqamlari bilan tanlab, Enter bosishingiz mumkin",
+    langHint: "Maslahat: Tilni klaviaturadagi 1–3 tugmalari bilan tanlab, Enter bosishingiz mumkin",
     examHint: "Klaviatura: A–D javobni belgilaydi, ← → savollar orasida yuradi",
     reqField: "Bu maydon to'ldirilishi shart"
   },
@@ -384,9 +384,9 @@ function getFlagSVG(code) {
   if (code === 'uz' || code === 'uzb') {
     return `
       <svg width="28" height="18" viewBox="0 0 28 18">
-        <rect width="28" height="6" fill="#1EB53A"/>
+        <rect width="28" height="6" fill="#0099B5"/>
         <rect y="6" width="28" height="6" fill="#FFFFFF"/>
-        <rect y="12" width="28" height="6" fill="#0099B5"/>
+        <rect y="12" width="28" height="6" fill="#1EB53A"/>
         <rect y="5.5" width="28" height="1" fill="#CE1126"/>
         <rect y="11.5" width="28" height="1" fill="#CE1126"/>
       </svg>
@@ -405,38 +405,49 @@ function getFlagSVG(code) {
 
   return '';
 }
+const LANG_CODE = { uz: 'UZ', uzb: 'ЎЗ', ru: 'RU' };
 function initLangPage() {
+  const check = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   $('langList').innerHTML = Object.entries(L).map(([c, l], i) => `
-    <button class="lang-card ${S.lang === c ? 'sel' : ''}" onclick="selectLang('${c}')"
-      aria-pressed="${S.lang === c}">
-      <span aria-hidden="true"
-        style="flex-shrink:0;width:20px;font-size:12px;font-weight:700;color:var(--text3);">${i + 1}</span>
-
-      <span style="font-size:27px;flex-shrink:0;">
-        ${typeof getFlagSVG === 'function' ? getFlagSVG(c) : l.flag}
-      </span>
-
-      <div style="flex:1;">
-        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:17px;color:var(--text);">
-          ${l.lang}
-        </div>
-        <div style="font-size:12px;color:var(--text3);margin-top:2px;">
-          ${l.sub}
-        </div>
-      </div>
-
-      <div style="width:26px;height:26px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;opacity:${S.lang === c ? 1 : 0};transition:opacity .2s;flex-shrink:0;">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-      </div>
-
-    </button>
-  `).join('');
-
+    <button class="lp-card ${S.lang === c ? 'sel' : ''}" onclick="selectLang('${c}')" role="radio" aria-checked="${S.lang === c}" title="${i + 1}">
+      <span class="lp-key" aria-hidden="true">${i + 1}</span>
+      <span class="lp-flag" aria-hidden="true">${getFlagSVG(c)}</span>
+      <span class="lp-txt"><span class="lp-name">${l.lang}</span><span class="lp-lsub">${l.sub}</span></span>
+      <span class="lp-radio" aria-hidden="true">${check}</span>
+    </button>`).join('');
+  const menu = $('lpLangMenu');
+  if (menu) menu.innerHTML = Object.entries(L).map(([c, l]) => `<button role="menuitem" class="${S.lang === c ? 'on' : ''}" onclick="selectLang('${c}');toggleLangMenu(null,false)">${getFlagSVG(c)}<span>${l.lang}</span>${S.lang === c ? '<span class="lp-mk">✓</span>' : ''}</button>`).join('');
+  const code = $('lpLangCode'); if (code) code.textContent = LANG_CODE[S.lang] || S.lang.toUpperCase();
   const cont = $('txt-lang-continue'); if (cont) cont.textContent = t('cont');
   const hint = $('txt-lang-hint'); if (hint) hint.textContent = t('langHint');
 }
+
+function toggleLangMenu(e, force) {
+  if (e) e.stopPropagation();
+  const m = $('lpLangMenu'), b = $('lpLangBtn'); if (!m) return;
+  const open = typeof force === 'boolean' ? force : !m.classList.contains('open');
+  m.classList.toggle('open', open);
+  if (b) b.setAttribute('aria-expanded', String(open));
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('lpLangMenu');
+  if (m && m.classList.contains('open') && !e.target.closest('.lp-lang-dd')) toggleLangMenu(null, false);
+});
+
+// Bosh sahifa fonida yengil parallaks (faqat sichqoncha bilan, harakat kamaytirilmagan bo'lsa)
+(function () {
+  if (!window.matchMedia || !matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let raf = 0;
+  document.addEventListener('mousemove', e => {
+    const p = document.getElementById('pg-lang');
+    if (!p || !p.classList.contains('active') || raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      p.style.setProperty('--mx', ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
+      p.style.setProperty('--my', ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
+    });
+  });
+})();
 
 // Til tanlanadi, lekin sahifa o'zi almashmaydi — foydalanuvchi "Davom etish" ni bosadi.
 // Shunda adashib bosilgan tanlov darhol keyingi bosqichga olib o'tmaydi.
@@ -457,6 +468,7 @@ document.addEventListener('keydown', e => {
   if (!page || !page.classList.contains('active')) return;
   if (e.target.closest('input, textarea, select')) return;
 
+  if (e.key === 'Escape') { toggleLangMenu(null, false); return; }
   const codes = Object.keys(L);
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= codes.length) {
