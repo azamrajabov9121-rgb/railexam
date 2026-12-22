@@ -1490,3 +1490,30 @@ body.has-banner #pg-lang.lp { min-height: calc(100vh - var(--banner-h)); }
 .st-tower { fill: #243B63; }
 @media (max-width: 760px) { .lp-txt { align-items: flex-start; } }
 .st-sign { font-size: 9.6px; letter-spacing: 1.1px; }
+
+/* ----- Bosh sahifa foni: bitta fotorealistik rasm ----- */
+.lp-photo {
+  position: absolute; inset: 0;
+  background-color: #010E30;
+  background-image: url('img/lang-bg.jpg');
+  background-size: cover; background-position: center bottom; background-repeat: no-repeat;
+}
+/* Faqat matn o'qilishi uchun: tepada va markazda yengil qoraytirish */
+.lp-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(1, 10, 32, .55) 0%, rgba(1, 10, 32, 0) 22%),
+    radial-gradient(ellipse 46% 42% at 50% 44%, rgba(2, 12, 36, .45), rgba(2, 12, 36, 0) 100%);
+}
+/* Telefon (tik ekran): rasm to'liq kengligida pastda, tepasi osmon rangi bilan davom etadi */
+@media (max-aspect-ratio: 4/5) {
+  .lp-photo { background-size: 165% auto; background-position: 50% 100%; }
+  .lp-shade { background: linear-gradient(180deg, rgba(1, 14, 48, 0) 0%, rgba(1, 14, 48, 0) 50%, rgba(1, 14, 48, 0) 100%); }
+}
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  .lp-photo { background-size: 135% auto; }
+}
+[data-theme="light"] .lp-shade {
+  background: linear-gradient(180deg, rgba(240, 246, 255, .94) 0%, rgba(240, 246, 255, .86) 48%, rgba(240, 246, 255, .25) 72%, rgba(240, 246, 255, 0) 88%);
+}
+[data-theme="light"] .lp-hint { background: rgba(255, 255, 255, .88); padding: 6px 12px; border-radius: 10px; color: #33476B; }
