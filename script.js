@@ -2242,11 +2242,11 @@ function renderDash() {
 
   requestAnimationFrame(() => {
     const font = { family: "'Inter', system-ui, sans-serif", size: 11 };
-    const tip = { backgroundColor: '#102440', borderColor: 'rgba(65,139,220,.3)', borderWidth: 1, titleColor: '#F3F7FF', bodyColor: '#C9D6EA', padding: 10, cornerRadius: 10, titleFont: { ...font, size: 12, weight: '700' }, bodyFont: font, usePointStyle: true, boxPadding: 4 };
+    const tip = { backgroundColor: '#102440', borderColor: 'rgba(65,139,220,.3)', borderWidth: 1, titleColor: '#F3F7FF', bodyColor: '#C9D6EA', padding: { x: 12, y: 10 }, cornerRadius: 10, caretSize: 5, displayColors: true, boxWidth: 8, boxHeight: 8, titleFont: { ...font, size: 12, weight: '700' }, bodyFont: font, usePointStyle: true, boxPadding: 4 };
     const pc = $('pieChart');
     if (S.charts.pie) { S.charts.pie.destroy(); S.charts.pie = null; }
     if (pc) {
-      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", 'Yiqildi'], datasets: [{ data: [passed, failed], backgroundColor: ['#10D99A', '#FF5265'], borderColor: '#0B1C35', borderWidth: 4, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { label: c => ` ${c.label}: ${c.raw} ta (${pctOf(c.raw)}%)` } } }, cutout: '74%' } });
+      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", 'Yiqildi'], datasets: [{ data: [passed, failed], backgroundColor: ['#10D99A', '#FF5265'], borderColor: '#0B1C35', borderWidth: 3, hoverOffset: 4, borderRadius: 4, spacing: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { label: c => ` ${c.label}: ${c.raw} ta (${pctOf(c.raw)}%)` } } }, cutout: '74%' } });
     }
     const lc = $('lineChart');
     if (S.charts.line) { S.charts.line.destroy(); S.charts.line = null; }
@@ -2263,9 +2263,9 @@ function renderDash() {
         if (ks.length) { let [y, m] = ks[0].split('-').map(Number); const [y2, m2] = ks[ks.length - 1].split('-').map(Number); while (y < y2 || (y === y2 && m <= m2)) { months.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; y++; } } }
       }
       const labels = months.map(m => { const [y, mm] = m.split('-'); return `${MON[+mm - 1]} ${y.slice(2)}`; });
-      const grad = (ctx, c) => { const g = ctx.createLinearGradient(0, 0, 0, 280); g.addColorStop(0, c + '55'); g.addColorStop(1, c + '00'); return g; };
+      const grad = (ctx, c) => { const g = ctx.createLinearGradient(0, 0, 0, 280); g.addColorStop(0, c + '3A'); g.addColorStop(1, c + '00'); return g; };
       const ctx = lc.getContext('2d');
-      const line = (label, data, c, fill) => ({ label, data, borderColor: c, backgroundColor: fill ? grad(ctx, c) : c, fill: !!fill, tension: .38, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: c, pointBorderColor: '#0B1C35', pointBorderWidth: 2, spanGaps: true });
+      const line = (label, data, c, fill) => ({ label, data, borderColor: c, backgroundColor: fill ? grad(ctx, c) : c, fill: !!fill, tension: .4, borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointBackgroundColor: c, pointBorderColor: '#0B1C35', pointBorderWidth: 2, spanGaps: true });
       const ds = S.dashMetric === 'avg'
         ? [line("O'rtacha ball", months.map(m => byM[m] ? Math.round(byM[m].reduce((s, r) => s + r.pct, 0) / byM[m].length) : null), '#22C6E8', true),
            { label: "O'tish chegarasi (71%)", data: months.map(() => REP_PASS), borderColor: '#D8AE48', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false }]
@@ -2281,8 +2281,8 @@ function renderDash() {
             tooltip: { ...tip, callbacks: { label: c => c.raw === null ? ` ${c.dataset.label}: —` : ` ${c.dataset.label}: ${c.raw}${S.dashMetric === 'avg' ? '%' : ' ta'}` } }
           },
           scales: {
-            x: { grid: { display: false }, border: { color: 'rgba(65,139,220,.3)' }, ticks: { color: '#91A6C2', font } },
-            y: { beginAtZero: true, suggestedMax: S.dashMetric === 'avg' ? 100 : undefined, grid: { color: 'rgba(65,139,220,.14)' }, border: { display: false }, ticks: { color: '#91A6C2', font, precision: 0, callback: v => S.dashMetric === 'avg' ? v + '%' : v } }
+            x: { grid: { display: false }, border: { color: 'rgba(65,139,220,.22)' }, ticks: { color: '#91A6C2', font, padding: 6 } },
+            y: { beginAtZero: true, suggestedMax: S.dashMetric === 'avg' ? 100 : undefined, grid: { color: 'rgba(65,139,220,.10)', drawTicks: false }, border: { display: false, dash: [3, 4] }, ticks: { color: '#91A6C2', font, padding: 8, precision: 0, callback: v => S.dashMetric === 'avg' ? v + '%' : v } }
           }
         }
       });

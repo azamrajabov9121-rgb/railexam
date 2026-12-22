@@ -2140,3 +2140,103 @@ body.admin-mode .a-bar span[style*="width:0%"] { display: none; }
   body.admin-mode .admin-topbar { min-height: 64px; }
   body.admin-mode .a-top-photo { right: 0; width: 100%; opacity: .45; }
 }
+
+/* =====================================================================
+   ADMIN PANEL — SAYQAL (tuzilma o'zgarmaydi, faqat ko'rinish sifati)
+   ===================================================================== */
+body.admin-mode { --a-line-soft: rgba(65, 139, 220, .16); --a-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 12px 28px rgba(0, 0, 0, .28); -webkit-font-smoothing: antialiased; }
+/* 1. Fon: yumshoq chuqurlik va yorug'lik */
+body.admin-mode #pg-admin {
+  background:
+    radial-gradient(1100px 520px at 78% -12%, rgba(22, 133, 255, .09), transparent 62%),
+    radial-gradient(800px 600px at 0% 100%, rgba(22, 133, 255, .05), transparent 65%),
+    linear-gradient(180deg, #061329 0%, var(--a-bg) 38%, var(--a-bg) 100%);
+  background-attachment: fixed;
+}
+/* 2. Ingichka, nafis chegaralar */
+body.admin-mode .card, body.admin-mode .a-kpi, body.admin-mode .a-chip, body.admin-mode .stat-card {
+  border-color: var(--a-line-soft);
+  box-shadow: var(--a-shadow), inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+body.admin-mode .card:hover { border-color: rgba(65, 139, 220, .26); }
+/* 3. Yorug'lik (glow) kamaytirildi */
+body.admin-mode .a-kpi:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 40%, transparent); box-shadow: var(--a-shadow); }
+body.admin-mode .a-kpi-big { box-shadow: none; border-color: color-mix(in srgb, var(--c) 24%, transparent); background: color-mix(in srgb, var(--c) 9%, transparent); }
+body.admin-mode .a-kpi-big .ic { filter: none; }
+body.admin-mode .a-seg button.on { box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+body.admin-mode .a-bar .p { box-shadow: none; }
+body.admin-mode .btn-primary { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 12px rgba(22, 133, 255, .2); }
+body.admin-mode .btn-primary:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 16px rgba(22, 133, 255, .28); }
+body.admin-mode .a-mode i { box-shadow: 0 0 4px var(--a-ok); }
+body.admin-mode .a-avatar { box-shadow: none; }
+/* 4. Tipografiya ierarxiyasi */
+body.admin-mode .admin-content { font-feature-settings: 'tnum' 1, 'cv11' 1; }
+body.admin-mode #admin-page-title { font-size: 20px !important; font-weight: 700 !important; letter-spacing: -.015em !important; }
+body.admin-mode .a-page-sub { font-size: 12.5px; color: var(--a-text2); }
+body.admin-mode .a-card-title { font-size: 15px; font-weight: 650; letter-spacing: -.005em; }
+body.admin-mode .a-card-title .ic { color: var(--a-blue2); }
+body.admin-mode .a-card-sub { font-size: 12px; margin-top: 4px; }
+body.admin-mode .a-kpi-label { font-size: 13.5px; font-weight: 600; color: var(--a-text); letter-spacing: -.005em; }
+body.admin-mode .a-kpi-val { font-size: 34px; font-weight: 750; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+body.admin-mode .a-kpi-val small { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--a-text2); }
+body.admin-mode .a-kpi-foot { font-size: 11.5px; }
+body.admin-mode .a-nav-label { color: #6F86A8; font-size: 10.5px; letter-spacing: .12em; }
+body.admin-mode .tbl th { font-size: 10.5px; letter-spacing: .08em; }
+/* 5. Grafik bloklari */
+body.admin-mode .a-chart { height: 284px; }
+body.admin-mode .a-legend { gap: 8px; }
+body.admin-mode .a-legend-row { background: rgba(16, 36, 64, .55); border-color: var(--a-line-soft); padding: 10px 14px; }
+body.admin-mode .a-legend-row i { border-radius: 50%; width: 8px; height: 8px; }
+/* 6. Banner surati fonga silliq qo'shiladi */
+body.admin-mode .a-top-photo {
+  -webkit-mask-image: radial-gradient(ellipse 52% 100% at 50% 35%, #000 45%, rgba(0, 0, 0, .55) 70%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 100% at 50% 35%, #000 45%, rgba(0, 0, 0, .55) 70%, transparent 100%);
+  opacity: .92;
+}
+body.admin-mode .a-top-photo::after { background: linear-gradient(180deg, rgba(4, 11, 24, .05) 0%, rgba(4, 11, 24, 0) 45%, rgba(4, 11, 24, .7) 100%); }
+body.admin-mode .admin-topbar { border-bottom-color: var(--a-line-soft); background: linear-gradient(180deg, #061329, var(--a-bg)); }
+/* 7. Yo'nalishlar: bir xil oraliq va tekislash */
+.a-dirs { gap: 0 32px; }
+body.admin-mode .a-dir { padding: 14px 0; border-top: 1px solid var(--a-line-soft); align-items: center; }
+body.admin-mode .a-dir-ic { width: 40px; height: 40px; border-radius: 11px; border-color: var(--a-line-soft); background: rgba(22, 133, 255, .09); }
+body.admin-mode .a-dir-top { align-items: baseline; margin-bottom: 9px; column-gap: 12px; }
+body.admin-mode .a-dir-name { font-size: 13.5px; font-weight: 600; }
+body.admin-mode .a-dir-nums { font-size: 12px; font-variant-numeric: tabular-nums; }
+body.admin-mode .a-bar { height: 6px; border-radius: 4px; }
+body.admin-mode .a-bar .p, body.admin-mode .a-bar .f { border-radius: 4px; }
+/* 8. Yon menyu: faol holat va hover */
+body.admin-mode .nav-item { transition: background .18s ease, color .18s ease, border-color .18s ease; }
+body.admin-mode .nav-item:hover { background: rgba(22, 133, 255, .07); color: var(--a-text); }
+body.admin-mode .nav-item.active {
+  background: linear-gradient(90deg, rgba(22, 133, 255, .16), rgba(22, 133, 255, .06));
+  border: 1px solid rgba(54, 163, 255, .42); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+body.admin-mode .nav-item.active::before {
+  display: block; content: ''; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 2px; border-radius: 0 2px 2px 0;
+  background: var(--a-blue2); box-shadow: none;
+}
+body.admin-mode .a-logout:hover { background: rgba(255, 82, 101, .08) !important; }
+/* 9. Tugma va boshqaruv elementlari: bir xil balandlik, radius va chegara */
+body.admin-mode .btn, body.admin-mode .a-icon-btn, body.admin-mode .a-prof-btn, body.admin-mode .filter-inp, body.admin-mode .a-mode { border-radius: 10px; }
+body.admin-mode .a-icon-btn { width: 40px; height: 40px; border-color: var(--a-line-soft); }
+body.admin-mode .a-prof-btn { height: 42px; border-color: var(--a-line-soft); }
+body.admin-mode .a-mode { height: 34px; padding: 0 12px; }
+body.admin-mode .a-seg { border-color: var(--a-line-soft); padding: 3px; }
+body.admin-mode .a-seg button { height: 30px; padding: 0 12px; transition: color .15s, background .15s; }
+body.admin-mode .btn-secondary, body.admin-mode .filter-inp, body.admin-mode .inp { border-color: var(--a-line-soft); }
+body.admin-mode .btn-secondary:hover, body.admin-mode .a-icon-btn:hover, body.admin-mode .a-prof-btn:hover { border-color: rgba(54, 163, 255, .5); }
+body.admin-mode .btn:focus-visible, body.admin-mode .a-seg button:focus-visible, body.admin-mode .nav-item:focus-visible { outline: 2px solid var(--a-blue2); outline-offset: 2px; }
+/* 10. Moslashuv */
+@media (max-width: 1300px) { body.admin-mode .a-dir:nth-child(-n+2) { border-top: none; } }
+@media (min-width: 1301px) { body.admin-mode .a-dir:nth-child(-n+3) { border-top: none; } }
+@media (max-width: 760px) {
+  body.admin-mode .a-dir:nth-child(2) { border-top: 1px solid var(--a-line-soft); }
+  body.admin-mode .a-kpi-val { font-size: 30px; }
+  body.admin-mode .a-chart { height: 230px; }
+  body.admin-mode .a-top-photo { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 40%, #000 70%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { body.admin-mode .a-kpi:hover { transform: none; } }
+@media (min-width: 761px) and (max-width: 1100px) {
+  body.admin-mode .a-top-photo { right: 170px; width: min(400px, 44%); }
+}
+@media (max-width: 760px) { body.admin-mode .a-top-photo { opacity: .4; } }
