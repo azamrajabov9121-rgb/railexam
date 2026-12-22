@@ -665,13 +665,9 @@ function goStep4() {
 // ===== SUB-DIR LIST =====
 function initSubDirList() {
   const subdirs = SUBDIRS[S.direction] || [];
-  $('subDirList').innerHTML = subdirs.map((d, i) => {
-    const sid = 'sd_' + i;
-    return `<button onclick="selectSubDir(this,'${d.replace(/'/g, "\\'")}')"; id="${sid}" class="opt" style="margin-bottom:2px;">
-      <span class="opt-key" style="flex-shrink:0;">${i + 1}</span>
-      <span style="flex:1;text-align:left;font-size:13px;">${translateDirection(d)}</span>
-    </button>`;
-  }).join('');
+  S.subDirection = '';   // boshqa xo'jalikdan qolgan tanlov imtihonni noto'g'ri yo'nalishda boshlab yubormasin
+  $('subDirList').innerHTML = subdirs.map(d => rgOpt(subDirIcon(d, S.direction), translateDirection(d), false,
+    `selectSubDir(this,'${d.replace(/'/g, "\\'")}')`)).join('');
   // Toifa bo'limini yashirish
   const ts = $('toifaSection');
   if (ts) ts.style.display = 'none';
@@ -680,8 +676,7 @@ function initSubDirList() {
 function selectSubDir(btn, d) {
   S.subDirection = d;
   S.toifa = '';
-  document.querySelectorAll('#subDirList .opt').forEach(b => b.classList.remove('selected'));
-  btn.classList.add('selected');
+  rgMark('#subDirList', btn);
   // Faqat "Yo'l ta'mirlovchi" uchun toifa bo'limini ko'rsatish
   const ts = $('toifaSection');
   if (ts) {
@@ -696,16 +691,12 @@ function selectSubDir(btn, d) {
 function initToifaList() {
   $('toifaList').innerHTML = YOL_TAMIRLOVCHI_TOIFALAR.map((toifa, i) => {
     const displayName = S.lang === 'uzb' ? toCyrillic(toifa) : (S.lang === 'ru' ? (toifa === '3-toifa' ? '3-я категория' : '4-я категория') : toifa);
-    return `<button onclick="selectToifa(this,'${toifa}')" id="toifa_${i}" class="opt" style="margin-bottom:2px;">
-      <span class="opt-key" style="flex-shrink:0;background:rgba(245,158,11,.2);color:#f59e0b;">${i + 1}</span>
-      <span style="flex:1;text-align:left;font-size:14px;font-weight:600;">${displayName}</span>
-    </button>`;
+    return rgOpt('layers', displayName, false, `selectToifa(this,'${toifa}')`);
   }).join('');
 }
 function selectToifa(btn, toifa) {
   S.toifa = toifa;
-  document.querySelectorAll('#toifaList .opt').forEach(b => b.classList.remove('selected'));
-  btn.classList.add('selected');
+  rgMark('#toifaList', btn);
 }
 
 // ===== KAMERA (MOBIL FIX) =====
@@ -838,14 +829,40 @@ function camDelete() {
 function initDirList() {
   // Yo'nalishlar SUBDIRS dan olinadi (savollar bazasiga bog'liq emas)
   const dirs = Object.keys(SUBDIRS);
-  $('dirList').innerHTML = dirs.map((d, i) => {
-    return '<button onclick="selectDir(this,\'' + d.replace(/'/g, "\\'") + '\')" class="opt" style="margin-bottom:2px;"><span class="opt-key" style="flex-shrink:0;">' + (i + 1) + '</span><span style="flex:1;text-align:left;">' + translateDirection(d) + '</span></button>';
-  }).join('');
+  $('dirList').innerHTML = dirs.map(d => rgOpt(dirIcon(d), translateDirection(d), S.direction === d,
+    `selectDir(this,'${d.replace(/'/g, "\\'")}')`)).join('');
 }
+// 3-4 qadam: tanlanadigan kartalar
+function rgOpt(ic, label, sel, onclick) {
+  return `<button class="rg-opt ${sel ? 'selected' : ''}" role="radio" aria-checked="${sel}" onclick="${onclick}">
+    <span class="rg-opt-ic">${icon(ic, 20)}</span>
+    <span class="rg-opt-txt">${label}</span>
+    <span class="rg-opt-radio" aria-hidden="true">${icon('check')}</span>
+  </button>`;
+}
+function rgMark(list, btn) {
+  document.querySelectorAll(list + ' .rg-opt').forEach(b => { b.classList.remove('selected'); b.setAttribute('aria-checked', 'false'); });
+  btn.classList.add('selected'); btn.setAttribute('aria-checked', 'true');
+}
+const DIR_ICONS = {
+  "Yo'l xo'jaligi": 'route', "Elektr ta'minoti xo'jaligi": 'bolt', "Signallashtirish va aloqa xo'jaligi": 'signal',
+  "Tashish va bekatlar ishlari xo'jaligi": 'train', "Mehnat muxofazasi va texnika xavfsizligi xo'jaligi": 'shield',
+  "Lokomotiv xo'jaligi": 'gear', "Vagon xo'jaligi": 'wagon'
+};
+function dirIcon(d) { return DIR_ICONS[d] || 'folders'; }
+// Mutaxassislik nomidagi kalit so'zga qarab ikonka; topilmasa xo'jalik ikonkasi
+function subDirIcon(name, dir) {
+  const n = String(name).toLowerCase();
+  const rules = [[/saralash/, 'layers'], [/dispet|navbatchi/, 'headset'], [/poyezd|konduktor/, 'train'], [/signal|smr|ktsm|kip|aloqa/, 'signal'],
+    [/elektr|tps|lep/, 'bolt'], [/chilangar|ta.mir/, 'wrench'], [/muhandis/, 'briefcase'], [/ishchi/, 'user'], [/vagon/, 'wagon'],
+    [/nuqson/, 'eye'], [/kesishma/, 'alert']];
+  const r = rules.find(([re]) => re.test(n));
+  return r ? r[1] : dirIcon(dir);
+}
+
 function selectDir(btn, d) {
   S.direction = d;
-  document.querySelectorAll('#dirList .opt').forEach(b => b.classList.remove('selected'));
-  btn.classList.add('selected');
+  rgMark('#dirList', btn);
 }
 
 
@@ -947,6 +964,7 @@ async function startExam() {
   });
 
   S.answers = {};
+  S.flags = {};
   S.currentQ = 0;
   S.timeLeft = 40 * 60;
   S.tabSwitches = 0;
@@ -1050,7 +1068,7 @@ function initExam() {
 // ===== NAV =====
 function buildQNav() {
   $('qnav').innerHTML = S.examQuestions.map((_, i) => `
-    <div class="qnum ${S.answers[i] !== undefined ? 'answered' : ''} ${i === S.currentQ ? 'current' : ''}" onclick="jumpToQ(${i})">${i + 1}</div>
+    <button class="qnum ${S.answers[i] !== undefined ? 'answered' : ''} ${i === S.currentQ ? 'current' : ''} ${S.flags && S.flags[i] ? 'flagged' : ''}" onclick="jumpToQ(${i})" aria-label="${i + 1}">${i + 1}</button>
   `).join('');
 }
 
@@ -1085,6 +1103,9 @@ function renderQ() {
   $('examPbar').style.width = (answered / total * 100) + '%';
 
   $('qText').textContent = q.q;
+  examHeaderInfo();
+  const fb = $('btn-flag');
+  if (fb) { const f = !!(S.flags && S.flags[S.currentQ]); fb.classList.toggle('on', f); fb.setAttribute('aria-pressed', String(f)); fb.title = exT(f ? 'unflag' : 'flag'); }
 
   // Rasm bo'lsa chiqarish
   let imgEl = document.getElementById('q-current-img');
@@ -1108,15 +1129,21 @@ function renderQ() {
     .map(k => `
       <button class="opt ${myAns === k ? 'selected' : ''}" onclick="selectAnswer('${k}')">
         <span class="opt-key">${k}</span>
-        <span style="flex:1;text-align:left;">${q.opts[k]}</span>
+        <span class="opt-txt"></span>
+        <span class="opt-check" aria-hidden="true">${icon('check')}</span>
       </button>
     `).join('');
+
+  $('optGrid').querySelectorAll('.opt').forEach((b, i) => {
+    const k = ['A', 'B', 'C', 'D'].filter(x => q.opts && q.opts[x])[i];
+    b.querySelector('.opt-txt').textContent = q.opts[k];
+  });
 
   $('btn-prev').disabled = S.currentQ === 0;
   // Tugma ichi to'liq qayta yoziladi — txt-next har safar qayta yaratiladi,
   // aks holda keyingi xodimning imtihoni boshlanishida u topilmay qolardi.
   $('btn-next').innerHTML = S.currentQ === total - 1
-    ? icon('flag')
+    ? `${icon('flag')} <span>${t('finish')}</span>`
     : `<span id="txt-next">${t('next')}</span> →`;
 
   const hint = $('exam-kbd-hint'); if (hint) hint.textContent = t('examHint');
@@ -1180,6 +1207,26 @@ function prevQ() {
     S.currentQ--;
     renderQ();
   }
+}
+
+// Savolni keyinroq qaytish uchun belgilash — faqat ko'rinish uchun, baholashga ta'sir qilmaydi
+const EX_TXT = {
+  uz: { exam: 'Imtihon', user: 'Ishtirokchi', q: 'savol', flag: 'Savolni belgilash', unflag: 'Belgini olib tashlash' },
+  uzb: { exam: 'Имтиҳон', user: 'Иштирокчи', q: 'савол', flag: 'Саволни белгилаш', unflag: 'Белгини олиб ташлаш' },
+  ru: { exam: 'Экзамен', user: 'Участник', q: 'вопросов', flag: 'Отметить вопрос', unflag: 'Снять отметку' }
+};
+const exT = k => (EX_TXT[S.lang] || EX_TXT.uz)[k];
+function examHeaderInfo() {
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('ex-exam-lbl', exT('exam') + ':'); set('ex-user-lbl', exT('user') + ':'); set('ex-savol-lbl', exT('q'));
+  const dir = S.subDirection || S.direction || '';
+  set('ex-exam-name', dir ? translateDirection(dir) : '—');
+  set('ex-user-name', S.userName || '—');
+}
+function toggleFlag() {
+  if (!S.flags) S.flags = {};
+  if (S.flags[S.currentQ]) delete S.flags[S.currentQ]; else S.flags[S.currentQ] = true;
+  renderQ();
 }
 
 function jumpToQ(i) {
