@@ -566,7 +566,7 @@
       <div class="sidebar-logo a-brand" onclick="showPage('pg-lang')" title="Bosh sahifaga qaytish">
         <div class="a-brand-logo"><img src="img/Uzbek_Railways.svg.png" alt="O'zbekiston Temir Yo'llari"></div>
         <div>
-          <div class="a-brand-name">Temuriylar</div>
+          <div class="a-brand-name">RailExam</div>
           <div class="a-brand-sub">Admin panel</div>
         </div>
       </div>
@@ -576,7 +576,7 @@
         <button class="nav-item" id="nav-results" onclick="adminTab('results')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-clipboard"/></svg> Birinchi bosqich natijalari</button>
         <button class="nav-item" id="nav-phase2-results" onclick="adminTab('phase2-results')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-users"/></svg> Ikkinchi bosqich natijalari</button>
         <button class="nav-item" id="nav-questions" onclick="adminTab('questions')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-help"/></svg> 1-Bosqich Savollari</button>
-        <button class="nav-item" id="nav-phase2" onclick="adminTab('phase2')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-layers"/></svg> 2-Bosqich Savollar</button>
+        <button class="nav-item" id="nav-phase2" onclick="adminTab('phase2')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-layers"/></svg> 2-Bosqich Savollari</button>
         <button class="nav-item" id="nav-report" onclick="adminTab('report')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-fileText"/></svg> Hisobot (Word)</button>
       </nav>
       <div class="a-side-foot">
@@ -593,6 +593,7 @@
     <div class="side-backdrop" onclick="closeAdminSidebar()"></div>
     <div class="admin-main">
       <div class="admin-topbar">
+        <div class="a-top-photo" aria-hidden="true"></div>
         <div style="display:flex;align-items:center;gap:14px;min-width:0;">
           <button class="a-icon-btn" id="sideToggle" aria-label="Menyu" title="Menyu"
             onclick="if(window.innerWidth > 900) { document.getElementById('adminSidebar').classList.toggle('closed'); document.querySelector('.admin-main').classList.toggle('expanded'); } else { document.getElementById('adminSidebar').classList.toggle('open'); }"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-menu"/></svg></button>

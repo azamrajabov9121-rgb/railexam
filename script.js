@@ -2155,10 +2155,10 @@ function renderDash() {
     return `<span class="a-delta ${cls}">${d > 0 ? icon('trendUp', 12) : d < 0 ? icon('trendDown', 12) : ''}${d > 0 ? '+' : ''}${d}${unit || '%'}</span><span>oldingi 30 kunga nisbatan</span>`;
   };
   const kpis = [
-    { ic: 'fileText', l: 'Jami imtihonlar', v: total, sub: '', c: '#3985FF', args: "''", foot: delta(cnt(cur), cnt(prev)) },
-    { ic: 'checkCircle', l: "O'tdi", v: passed, sub: pctOf(passed) + '%', c: '#16C784', args: "'passed'", foot: delta(cnt(cur, r => r.passed), cnt(prev, r => r.passed)) },
-    { ic: 'xCircle', l: 'Yiqildi', v: failed, sub: pctOf(failed) + '%', c: '#F05261', args: "'failed'", foot: delta(cnt(cur, r => !r.passed), cnt(prev, r => !r.passed)) },
-    { ic: 'target', l: "O'rtacha ball", v: avg + '%', sub: '', c: '#20C8E8', args: "'', 'pct-desc'", foot: delta(avgOf(cur), avgOf(prev), ' ball') }
+    { ic: 'fileText', l: 'Jami imtihonlar', v: total, sub: '', c: '#1685FF', args: "''", foot: delta(cnt(cur), cnt(prev)) },
+    { ic: 'checkCircle', l: "O'tdi", v: passed, sub: pctOf(passed) + '%', c: '#10D99A', args: "'passed'", foot: delta(cnt(cur, r => r.passed), cnt(prev, r => r.passed)) },
+    { ic: 'xCircle', l: 'Yiqildi', v: failed, sub: pctOf(failed) + '%', c: '#FF5265', args: "'failed'", foot: delta(cnt(cur, r => !r.passed), cnt(prev, r => !r.passed)) },
+    { ic: 'target', bic: 'chart', l: "O'rtacha ball", v: avg + '%', sub: '', c: '#22C6E8', args: "'', 'pct-desc'", foot: delta(avgOf(cur), avgOf(prev), ' ball') }
   ];
 
   const byDir = {}; rs.forEach(r => { const d = r.dir || 'Boshqa'; if (!byDir[d]) byDir[d] = { t: 0, p: 0 }; byDir[d].t++; if (r.passed) byDir[d].p++; });
@@ -2184,9 +2184,10 @@ function renderDash() {
       ${kpis.map(k => `
         <div class="a-kpi" style="--c:${k.c};" role="button" tabindex="0" title="Natijalarni ko'rish"
           onclick="openResultsFiltered(${k.args})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResultsFiltered(${k.args});}">
-          <div class="a-kpi-top"><span class="a-kpi-label">${k.l}</span><span class="a-kpi-ic">${icon(k.ic, 22)}</span></div>
+          <div class="a-kpi-top"><span class="a-kpi-sic">${icon(k.ic, 18)}</span><span class="a-kpi-label">${k.l}</span></div>
           <div class="a-kpi-val">${k.v}${k.sub ? `<small>${k.sub}</small>` : ''}</div>
           <div class="a-kpi-foot">${k.foot}</div>
+          <span class="a-kpi-ic a-kpi-big" aria-hidden="true">${icon(k.bic || k.ic, 30)}</span>
         </div>`).join('')}
     </div>
 
@@ -2199,14 +2200,14 @@ function renderDash() {
             <div class="a-seg" id="dashRangeSeg">${seg('dashRange', 6, '6 oy', 'renderDash()')}${seg('dashRange', 12, '12 oy', 'renderDash()')}${seg('dashRange', 0, 'Hammasi', 'renderDash()')}</div>
           </div>
         </div>
-        ${total ? `<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin:-4px 0 10px;">${(S.dashMetric === 'avg' ? [["O'rtacha ball", '#20C8E8'], ["O'tish chegarasi (71%)", '#F5A623']] : [['Jami', '#3985FF'], ["O'tdi", '#16C784'], ['Yiqildi', '#F05261']]).map(([l, c]) => `<span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:8px;height:8px;border-radius:50%;background:${c};display:inline-block;"></i>${l}</span>`).join('')}</div><div class="a-chart"><canvas id="lineChart"></canvas></div>` : empty('chart', "Grafik uchun hali natija yo'q")}
+        ${total ? `<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin:-4px 0 10px;">${(S.dashMetric === 'avg' ? [["O'rtacha ball", '#22C6E8'], ["O'tish chegarasi (71%)", '#D8AE48']] : [['Jami', '#1685FF'], ["O'tdi", '#10D99A'], ['Yiqildi', '#FF5265']]).map(([l, c]) => `<span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:8px;height:8px;border-radius:50%;background:${c};display:inline-block;"></i>${l}</span>`).join('')}</div><div class="a-chart"><canvas id="lineChart"></canvas></div>` : empty('chart', "Grafik uchun hali natija yo'q")}
       </div>
       <div class="card">
         <div class="a-card-head"><div><div class="a-card-title">${icon('target', 18)} O'tish nisbati</div><div class="a-card-sub">Barcha 1-bosqich imtihonlari</div></div></div>
         ${total ? `<div class="a-donut"><canvas id="pieChart"></canvas><div class="a-donut-center"><b>${total}</b><span>jami</span></div></div>` : empty('inbox', "Ma'lumot yo'q")}
         <div class="a-legend">
-          <div class="a-legend-row"><span><i style="background:#16C784;"></i>O'tdi</span><span><b>${passed}</b><em>${pctOf(passed)}%</em></span></div>
-          <div class="a-legend-row"><span><i style="background:#F05261;"></i>Yiqildi</span><span><b>${failed}</b><em>${pctOf(failed)}%</em></span></div>
+          <div class="a-legend-row"><span><i style="background:#10D99A;"></i>O'tdi</span><span><b>${passed}</b><em>${pctOf(passed)}%</em></span></div>
+          <div class="a-legend-row"><span><i style="background:#FF5265;"></i>Yiqildi</span><span><b>${failed}</b><em>${pctOf(failed)}%</em></span></div>
         </div>
       </div>
     </div>
@@ -2215,17 +2216,20 @@ function renderDash() {
       <div class="a-card-head">
         <div><div class="a-card-title">${icon('building', 18)} Yo'nalishlar bo'yicha natijalar</div><div class="a-card-sub">Har bir xo'jalikda o'tganlar va yiqilganlar ulushi</div></div>
         <div style="display:flex;gap:14px;font-size:12px;color:var(--text2);align-items:center;">
-          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#16C784;display:inline-block;"></i>O'tdi</span>
-          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#F05261;display:inline-block;"></i>Yiqildi</span>
+          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#10D99A;display:inline-block;"></i>O'tdi</span>
+          <span style="display:flex;align-items:center;gap:6px;"><i style="width:10px;height:10px;border-radius:3px;background:#FF5265;display:inline-block;"></i>Yiqildi</span>
         </div>
       </div>
-      ${dirs.length === 0 ? empty('folders', "Ma'lumot yo'q") : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));column-gap:32px;">
+      ${dirs.length === 0 ? empty('folders', "Ma'lumot yo'q") : `<div class="a-dirs">
         ${dirs.map(([d, st]) => {
           const pp = Math.round(st.p * 100 / st.t);
           return `<div class="a-dir">
-            <div class="a-dir-top"><span class="a-dir-name" title="${d}">${d}</span>
-              <span class="a-dir-nums"><b>${st.t}</b> ta · <span style="color:var(--green);">${st.p}</span> / <span style="color:var(--red);">${st.t - st.p}</span> · <b style="color:${pp >= REP_PASS ? 'var(--green)' : 'var(--amber)'};">${pp}%</b></span></div>
-            <div class="a-bar"><span class="p" style="width:${pp}%;"></span><span class="f" style="width:${100 - pp}%;"></span></div>
+            <span class="a-dir-ic">${icon(dirIcon(findDeptForDir(d) || d), 20)}</span>
+            <div class="a-dir-body">
+              <div class="a-dir-top"><span class="a-dir-name">${escHtml(d)}</span>
+                <span class="a-dir-nums" title="Jami / o'tdi / yiqildi / o'tish foizi"><b>${st.t}</b> ta · <span style="color:var(--green);">${st.p}</span> / <span style="color:var(--red);">${st.t - st.p}</span> · <b style="color:${pp >= REP_PASS ? 'var(--green)' : 'var(--gold)'};">${pp}%</b></span></div>
+              <div class="a-bar"><span class="p" style="width:${pp}%;"></span><span class="f" style="width:${100 - pp}%;"></span></div>
+            </div>
           </div>`;
         }).join('')}
       </div>`}
@@ -2238,11 +2242,11 @@ function renderDash() {
 
   requestAnimationFrame(() => {
     const font = { family: "'Inter', system-ui, sans-serif", size: 11 };
-    const tip = { backgroundColor: '#111C31', borderColor: '#203451', borderWidth: 1, titleColor: '#F1F5FF', bodyColor: '#C9D3E6', padding: 10, cornerRadius: 10, titleFont: { ...font, size: 12, weight: '700' }, bodyFont: font, usePointStyle: true, boxPadding: 4 };
+    const tip = { backgroundColor: '#102440', borderColor: 'rgba(65,139,220,.3)', borderWidth: 1, titleColor: '#F3F7FF', bodyColor: '#C9D6EA', padding: 10, cornerRadius: 10, titleFont: { ...font, size: 12, weight: '700' }, bodyFont: font, usePointStyle: true, boxPadding: 4 };
     const pc = $('pieChart');
     if (S.charts.pie) { S.charts.pie.destroy(); S.charts.pie = null; }
     if (pc) {
-      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", 'Yiqildi'], datasets: [{ data: [passed, failed], backgroundColor: ['#16C784', '#F05261'], borderColor: '#101A2D', borderWidth: 4, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { label: c => ` ${c.label}: ${c.raw} ta (${pctOf(c.raw)}%)` } } }, cutout: '74%' } });
+      S.charts.pie = new Chart(pc, { type: 'doughnut', data: { labels: ["O'tdi", 'Yiqildi'], datasets: [{ data: [passed, failed], backgroundColor: ['#10D99A', '#FF5265'], borderColor: '#0B1C35', borderWidth: 4, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { label: c => ` ${c.label}: ${c.raw} ta (${pctOf(c.raw)}%)` } } }, cutout: '74%' } });
     }
     const lc = $('lineChart');
     if (S.charts.line) { S.charts.line.destroy(); S.charts.line = null; }
@@ -2261,13 +2265,13 @@ function renderDash() {
       const labels = months.map(m => { const [y, mm] = m.split('-'); return `${MON[+mm - 1]} ${y.slice(2)}`; });
       const grad = (ctx, c) => { const g = ctx.createLinearGradient(0, 0, 0, 280); g.addColorStop(0, c + '55'); g.addColorStop(1, c + '00'); return g; };
       const ctx = lc.getContext('2d');
-      const line = (label, data, c, fill) => ({ label, data, borderColor: c, backgroundColor: fill ? grad(ctx, c) : c, fill: !!fill, tension: .38, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: c, pointBorderColor: '#101A2D', pointBorderWidth: 2, spanGaps: true });
+      const line = (label, data, c, fill) => ({ label, data, borderColor: c, backgroundColor: fill ? grad(ctx, c) : c, fill: !!fill, tension: .38, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: c, pointBorderColor: '#0B1C35', pointBorderWidth: 2, spanGaps: true });
       const ds = S.dashMetric === 'avg'
-        ? [line("O'rtacha ball", months.map(m => byM[m] ? Math.round(byM[m].reduce((s, r) => s + r.pct, 0) / byM[m].length) : null), '#20C8E8', true),
-           { label: "O'tish chegarasi (71%)", data: months.map(() => REP_PASS), borderColor: '#F5A623', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false }]
-        : [line('Jami', months.map(m => (byM[m] || []).length), '#3985FF', true),
-           line("O'tdi", months.map(m => (byM[m] || []).filter(r => r.passed).length), '#16C784'),
-           line('Yiqildi', months.map(m => (byM[m] || []).filter(r => !r.passed).length), '#F05261')];
+        ? [line("O'rtacha ball", months.map(m => byM[m] ? Math.round(byM[m].reduce((s, r) => s + r.pct, 0) / byM[m].length) : null), '#22C6E8', true),
+           { label: "O'tish chegarasi (71%)", data: months.map(() => REP_PASS), borderColor: '#D8AE48', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false }]
+        : [line('Jami', months.map(m => (byM[m] || []).length), '#1685FF', true),
+           line("O'tdi", months.map(m => (byM[m] || []).filter(r => r.passed).length), '#10D99A'),
+           line('Yiqildi', months.map(m => (byM[m] || []).filter(r => !r.passed).length), '#FF5265')];
       S.charts.line = new Chart(lc, {
         type: 'line', data: { labels, datasets: ds },
         options: {
@@ -2277,8 +2281,8 @@ function renderDash() {
             tooltip: { ...tip, callbacks: { label: c => c.raw === null ? ` ${c.dataset.label}: —` : ` ${c.dataset.label}: ${c.raw}${S.dashMetric === 'avg' ? '%' : ' ta'}` } }
           },
           scales: {
-            x: { grid: { display: false }, border: { color: '#203451' }, ticks: { color: '#8998B2', font } },
-            y: { beginAtZero: true, suggestedMax: S.dashMetric === 'avg' ? 100 : undefined, grid: { color: 'rgba(32,52,81,.55)' }, border: { display: false }, ticks: { color: '#8998B2', font, precision: 0, callback: v => S.dashMetric === 'avg' ? v + '%' : v } }
+            x: { grid: { display: false }, border: { color: 'rgba(65,139,220,.3)' }, ticks: { color: '#91A6C2', font } },
+            y: { beginAtZero: true, suggestedMax: S.dashMetric === 'avg' ? 100 : undefined, grid: { color: 'rgba(65,139,220,.14)' }, border: { display: false }, ticks: { color: '#91A6C2', font, precision: 0, callback: v => S.dashMetric === 'avg' ? v + '%' : v } }
           }
         }
       });
@@ -2316,11 +2320,11 @@ function renderResults() {
 
   $('adminContent').innerHTML = `
     <div class="a-chips">
-      ${aChip('fileText', '#3985FF', rs.length, 'Jami natijalar')}
-      ${aChip('checkCircle', '#16C784', fPassed, "O'tdi")}
-      ${aChip('xCircle', '#F05261', rs.length - fPassed, 'Yiqildi')}
-      ${aChip('target', '#20C8E8', fAvg + '%', "O'rtacha ball")}
-      ${aChip('alert', '#F5A623', fSusp, 'Shubhali')}
+      ${aChip('fileText', '#1685FF', rs.length, 'Jami natijalar')}
+      ${aChip('checkCircle', '#10D99A', fPassed, "O'tdi")}
+      ${aChip('xCircle', '#FF5265', rs.length - fPassed, 'Yiqildi')}
+      ${aChip('target', '#22C6E8', fAvg + '%', "O'rtacha ball")}
+      ${aChip('alert', '#D8AE48', fSusp, 'Shubhali')}
     </div>
     <div class="card" style="margin-bottom:13px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:11px;">
@@ -2444,11 +2448,11 @@ function renderPhase2Results() {
 
   $('adminContent').innerHTML = `
     <div class="a-chips">
-      ${aChip('users', '#3985FF', passedEmployees.length, 'Jami ishtirokchilar')}
-      ${aChip('checkCircle', '#16C784', p2Graded.length, 'Topshirganlar')}
-      ${aChip('clock', '#F5A623', passedEmployees.length - p2Graded.length, 'Topshirmaganlar')}
-      ${aChip('target', '#20C8E8', p2Graded.length ? p2Avg + '%' : '—', "O'rtacha ball")}
-      ${aChip('trophy', '#16C784', p2Pass, "2-bosqichdan o'tdi")}
+      ${aChip('users', '#1685FF', passedEmployees.length, 'Jami ishtirokchilar')}
+      ${aChip('checkCircle', '#10D99A', p2Graded.length, 'Topshirganlar')}
+      ${aChip('clock', '#D8AE48', passedEmployees.length - p2Graded.length, 'Topshirmaganlar')}
+      ${aChip('target', '#22C6E8', p2Graded.length ? p2Avg + '%' : '—', "O'rtacha ball")}
+      ${aChip('trophy', '#10D99A', p2Pass, "2-bosqichdan o'tdi")}
     </div>
     <div class="card" style="margin-bottom:13px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:11px;">
