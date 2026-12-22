@@ -172,6 +172,7 @@
       <g id="ic-arrowCircle" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8.2 15.8 12 12 15.8M8.2 12h7.6"/></g>
       <g id="ic-train" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="12.5" rx="2.5"/><path d="M4.5 10.5h15"/><path d="M12 3v7.5"/><path d="M8 18.5l-2.5 3M16 18.5l2.5 3"/><path d="M6.5 15.5h11"/><path d="M8.6 13h.01M15.4 13h.01"/></g>
       <g id="ic-chart" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6.5 21V11M12 21V4.5M17.5 21v-6"/></g>
+      <g id="ic-upload" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></g>
       <g id="ic-globe" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/></g>
       <g id="ic-bell" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></g>
       <g id="ic-users" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></g>
@@ -304,37 +305,51 @@
         </div>
       </div>
       <!-- STEP 2 KAMERA -->
-      <div id="step2" style="display:none;" class="card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-          <button class="rg-back" onclick="showStep(1)">← Ortga</button>
-          <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px;" id="txt-cam-title">2. Kamera</h3>
+      <div id="step2" style="display:none;" class="card rg-cam">
+        <div class="rg-cam-head">
+          <span class="rg-cam-ic"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-camera"/></svg></span>
+          <h3 class="rg-h" id="txt-cam-title">2. Kamera</h3>
         </div>
-        <p style="color:var(--text2);font-size:14px;margin-bottom:13px;" id="txt-cam-desc">Imtihon uchun rasm oling</p>
-        <div class="cam-wrap" id="camWrap" style="height:220px;background:#0a1628;">
-          <video id="camVideo" autoplay playsinline muted
-            style="display:none;width:100%;height:220px;object-fit:cover;"></video>
-          <canvas id="camCanvas" style="display:none;width:100%;height:220px;object-fit:cover;"></canvas>
-          <div class="cam-overlay" id="camOverlay" style="height:220px;">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-              opacity=".4">
-              <path d="M23 7l-7 5 7 5V7z" />
-              <rect x="1" y="5" width="15" height="14" rx="2" />
-            </svg>
-            <p style="font-size:13px;" id="txt-cam-loading">Kamera yuklanmoqda...</p>
+        <p class="rg-desc" id="txt-cam-desc">Imtihon uchun rasm oling</p>
+        <div class="rg-drop" id="camDrop" tabindex="0" role="button" aria-describedby="txt-cam-formats"
+          onclick="camDropClick()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();camDropClick();}"
+          ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')"
+          ondrop="event.preventDefault();this.classList.remove('over');camHandleFile(event.dataTransfer.files[0])">
+          <video id="camVideo" autoplay playsinline muted></video>
+          <canvas id="camCanvas" style="display:none;"></canvas>
+          <div class="rg-drop-empty" id="camOverlay">
+            <span class="rg-drop-ic"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-camera"/></svg></span>
+            <b id="txt-cam-drop">Rasm oling yoki faylni bu yerga sudrab tashlang</b>
+            <span id="txt-cam-formats">JPG, PNG, WEBP • Maksimal hajm: 5 MB</span>
+            <small id="txt-cam-loading"></small>
           </div>
         </div>
-        <div style="display:flex;gap:10px;margin-top:11px;">
-          <button class="btn btn-primary" id="btn-capture" onclick="capturePhoto()" style="flex:1;" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-camera"/></svg> <span
-              id="txt-capture">Rasm olish</span></button>
-          <button class="btn btn-secondary" id="btn-retake" onclick="retakePhoto()" style="flex:1;display:none;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-refresh"/></svg>
-            <span id="txt-retake-cam">Qayta</span></button>
-          <button class="btn btn-green" id="btn-cam-ok" onclick="goStep3()" style="flex:1;display:none;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-check"/></svg> <span
-              id="txt-cam-ok">Tasdiqlash</span></button>
+        <div class="rg-cam-btns">
+          <button class="lp-cta rg-btn" id="btn-capture" onclick="camPrimary()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-camera"/></svg> <span id="txt-capture">Kameradan rasm olish</span></button>
+          <button class="rg-btn-o" onclick="$('camFile').click()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-upload"/></svg> <span id="txt-cam-file">Fayl tanlash</span></button>
+          <input type="file" id="camFile" accept="image/jpeg,image/png,image/webp" hidden onchange="camHandleFile(this.files[0]);this.value='';" />
         </div>
-        <button onclick="goStep3()"
-          style="width:100%;margin-top:8px;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer;padding:7px;border-radius:8px;transition:color .2s;"
-          onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text3)'"><span
-            id="txt-skip-cam">Kamerasiz davom etish →</span></button>
+        <div class="rg-photo" id="camPhoto" style="display:none;">
+          <div class="rg-thumb"><img id="camThumb" alt=""><span class="rg-thumb-ok"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-check"/></svg></span></div>
+          <div class="rg-photo-info">
+            <b id="camName"></b>
+            <span id="camMeta"></span>
+            <div class="rg-photo-acts">
+              <button onclick="camReplace()" id="btn-retake"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-pencil"/></svg> <span id="txt-retake-cam">Rasmni almashtirish</span></button>
+              <button class="del" onclick="camDelete()"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-trash"/></svg> <span id="txt-cam-del">O'chirish</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="rg-tips">
+          <span><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-user"/></svg> <span id="txt-tip1">Yuz aniq ko'rinsin</span></span>
+          <span><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-sun"/></svg> <span id="txt-tip2">Yaxshi yoritilgan bo'lsin</span></span>
+          <span><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-idcard"/></svg> <span id="txt-tip3">Rasm 3×4 formatda bo'lsin</span></span>
+        </div>
+        <div class="rg-nav">
+          <button class="rg-btn-o" onclick="showStep(1)">← <span id="txt-cam-back">Orqaga</span></button>
+          <button class="lp-cta rg-btn" id="btn-cam-ok" onclick="goStep3()" disabled><span id="txt-cam-ok">Davom etish</span> →</button>
+        </div>
+        <button class="rg-skip" onclick="goStep3()"><span id="txt-skip-cam">Kamerasiz davom etish →</span></button>
       </div>
       <!-- STEP 3 YO'NALISH -->
       <div id="step3" style="display:none;" class="card">

@@ -514,9 +514,7 @@ function translateRegister() {
   $('lbl-phone').textContent = t('phone');
   $('txt-cam-title').textContent = '2. ' + t('camT');
   $('txt-cam-desc').textContent = t('camD');
-  $('txt-capture').textContent = t('capture');
-  $('txt-retake-cam').textContent = t('retakeCam');
-  $('txt-cam-ok').textContent = t('camOk');
+  translateCamera();
   $('txt-skip-cam').textContent = t('skipCam');
   $('txt-dir-title').textContent = '3. ' + t('dirT');
   $('txt-dir-desc').textContent = t('dirD');
@@ -533,7 +531,7 @@ function translateRegister() {
 function resetRegisterForm() {
   // Yangi ro'yxat = yangi xodim. Oldingi xodimdan hech narsa qolmasligi kerak:
   // uning surati keyingisi kamerani o'tkazib yuborsa, natijasiga yopishib qolardi.
-  S.userName = ''; S.userPos = ''; S.userJshir = ''; S.userPhone = ''; S.userPhoto = '';
+  S.userName = ''; S.userPos = ''; S.userJshir = ''; S.userPhone = ''; S.userPhoto = ''; camMeta = null;
   S.direction = ''; S.subDirection = ''; S.toifa = '';
   ['inp-name', 'inp-pos', 'inp-jshir', 'inp-phone'].forEach(id => {
     const el = $(id); if (el) { el.value = ''; el.classList.remove('err'); }
@@ -552,7 +550,8 @@ function showStep(n) {
     if (el) el.style.display = i === n ? 'block' : 'none';
   });
   updateStepBar(n);
-  if (n === 2) initCamera();
+  if (n === 2) camEnter();
+  const pr = $('pg-register'); if (pr) pr.classList.toggle('rg-wide', n === 2);
   else stopCamera();   // kamera qadamidan chiqilganda (masalan "Ortga") kamera o'chsin
   if (n === 4) initSubDirList();
 }
@@ -711,55 +710,128 @@ function selectToifa(btn, toifa) {
 
 // ===== KAMERA (MOBIL FIX) =====
 let camStream = null;
+// ===== 2-QADAM: KAMERA / FAYL =====
+const CAM_TXT = {
+  uz: { drop: 'Rasm oling yoki faylni bu yerga sudrab tashlang', formats: 'JPG, PNG, WEBP • Maksimal hajm: 5 MB', take: 'Kameradan rasm olish', file: 'Fayl tanlash', replace: 'Rasmni almashtirish', del: "O'chirish", back: 'Orqaga', tip1: "Yuz aniq ko'rinsin", tip2: "Yaxshi yoritilgan bo'lsin", tip3: "Rasm 3×4 formatda bo'lsin", desc: "Iltimos, imtihon uchun o'z rasmingizni oling yoki yuklang.", loading: 'Kamera yuklanmoqda...', noSupport: "Kamera qo'llab-quvvatlanmaydi. Fayl tanlashingiz mumkin.", denied: 'Kameraga ruxsat berilmadi. Fayl tanlashingiz mumkin.', notFound: 'Kamera topilmadi. Fayl tanlashingiz mumkin.', other: 'Kamera ishga tushmadi. Fayl tanlashingiz mumkin.', errType: 'Faqat JPG, PNG yoki WEBP rasm tanlang', errSize: 'Fayl hajmi 5 MB dan oshmasligi kerak', errRead: "Rasmni o'qib bo'lmadi", camName: 'Kamera surati' },
+  uzb: { drop: 'Расм олинг ёки файлни бу ерга судраб ташланг', formats: 'JPG, PNG, WEBP • Максимал ҳажм: 5 MB', take: 'Камерадан расм олиш', file: 'Файл танлаш', replace: 'Расмни алмаштириш', del: 'Ўчириш', back: 'Орқага', tip1: 'Юз аниқ кўринсин', tip2: 'Яхши ёритилган бўлсин', tip3: 'Расм 3×4 форматда бўлсин', desc: 'Илтимос, имтиҳон учун ўз расмингизни олинг ёки юкланг.', loading: 'Камера юкланмоқда...', noSupport: 'Камера қўллаб-қувватланмайди. Файл танлашингиз мумкин.', denied: 'Камерага рухсат берилмади. Файл танлашингиз мумкин.', notFound: 'Камера топилмади. Файл танлашингиз мумкин.', other: 'Камера ишга тушмади. Файл танлашингиз мумкин.', errType: 'Фақат JPG, PNG ёки WEBP расм танланг', errSize: 'Файл ҳажми 5 MB дан ошмаслиги керак', errRead: 'Расмни ўқиб бўлмади', camName: 'Камера сурати' },
+  ru: { drop: 'Сделайте фото или перетащите файл сюда', formats: 'JPG, PNG, WEBP • Максимальный размер: 5 МБ', take: 'Сделать фото с камеры', file: 'Выбрать файл', replace: 'Заменить фото', del: 'Удалить', back: 'Назад', tip1: 'Лицо хорошо видно', tip2: 'Хорошее освещение', tip3: 'Формат фото 3×4', desc: 'Пожалуйста, сделайте или загрузите своё фото для экзамена.', loading: 'Камера загружается...', noSupport: 'Камера не поддерживается. Можно выбрать файл.', denied: 'Доступ к камере запрещён. Можно выбрать файл.', notFound: 'Камера не найдена. Можно выбрать файл.', other: 'Камера не запустилась. Можно выбрать файл.', errType: 'Выберите изображение JPG, PNG или WEBP', errSize: 'Размер файла не должен превышать 5 МБ', errRead: 'Не удалось прочитать изображение', camName: 'Снимок с камеры' }
+};
+const camT = k => (CAM_TXT[S.lang] || CAM_TXT.uz)[k];
+const CAM_MAX_BYTES = 5 * 1024 * 1024, CAM_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+let camMeta = null;   // { name, bytes, w, h, src: 'camera' | 'file' }
+
+function translateCamera() {
+  const set = (id, k) => { const e = $(id); if (e) e.textContent = camT(k); };
+  set('txt-cam-desc', 'desc'); set('txt-cam-drop', 'drop'); set('txt-cam-formats', 'formats');
+  set('txt-capture', 'take'); set('txt-cam-file', 'file'); set('txt-retake-cam', 'replace'); set('txt-cam-del', 'del');
+  set('txt-cam-back', 'back'); set('txt-tip1', 'tip1'); set('txt-tip2', 'tip2'); set('txt-tip3', 'tip3');
+  const ok = $('txt-cam-ok'); if (ok) ok.textContent = t('cont');
+  if (S.step === 2 && !camStream && !S.userPhoto) { const l = $('txt-cam-loading'); if (l && l.dataset.k) l.textContent = camT(l.dataset.k); }
+}
+function camStatus(k) { const l = $('txt-cam-loading'); if (l) { l.dataset.k = k || ''; l.textContent = k ? camT(k) : ''; } }
+
+// Qadamga kirilganda: surat bo'lsa ko'rsatiladi, bo'lmasa kamera yoqiladi
+function camEnter() {
+  translateCamera();
+  if (S.userPhoto) { stopCamera(); camShowPhoto(); }
+  else initCamera();
+}
+
+function camRender() {
+  const has = !!S.userPhoto, live = !!camStream && $('camVideo').style.display === 'block';
+  $('camPhoto').style.display = has ? 'flex' : 'none';
+  $('camOverlay').style.display = live ? 'none' : 'flex';
+  $('camVideo').style.display = live ? 'block' : 'none';
+  $('camDrop').classList.toggle('live', live);
+  $('btn-cam-ok').disabled = !has;
+}
+
 function initCamera() {
   stopCamera();       // oldingi oqim yopilmasa kamera band bo'lib, chirog'i yonib qoladi
-  S.userPhoto = '';   // ekranda jonli kamera ko'rinadi — xotirada eski surat qolmasin
-  $('btn-capture').disabled = true;
-  $('btn-capture').style.display = 'flex';
-  $('btn-retake').style.display = 'none';
-  $('btn-cam-ok').style.display = 'none';
   $('camVideo').style.display = 'none';
   $('camCanvas').style.display = 'none';
-  $('camOverlay').style.display = 'flex';
-  $('txt-cam-loading').textContent = 'Kamera yuklanmoqda...';
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    $('txt-cam-loading').textContent = 'Kamera qo\'llab-quvvatlanmaydi.'; return;
-  }
+  camRender();
+  camStatus('loading');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camStatus('noSupport'); return; }
   // Mobil uchun optimal constraints
   const constraints = { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } };
   navigator.mediaDevices.getUserMedia(constraints).then(stream => {
+    if (S.step !== 2 || S.userPhoto) { stream.getTracks().forEach(tr => tr.stop()); return; }  // bu orada qadamdan chiqilgan
     camStream = stream;
     const v = $('camVideo');
     v.srcObject = stream;
     v.setAttribute('playsinline', 'true');
     v.muted = true;
-    const tryShow = () => { v.style.display = 'block'; $('camOverlay').style.display = 'none'; $('btn-capture').disabled = false; };
+    const tryShow = () => { if (!camStream) return; v.style.display = 'block'; camStatus(''); camRender(); };
     v.onloadedmetadata = () => { v.play().then(tryShow).catch(tryShow); };
     setTimeout(() => { if (v.readyState >= 1) tryShow(); }, 2500);
   }).catch(err => {
-    if (err.name === 'NotAllowedError') $('txt-cam-loading').textContent = 'Kameraga ruxsat berilmadi.';
-    else if (err.name === 'NotFoundError') $('txt-cam-loading').textContent = 'Kamera topilmadi.';
-    else $('txt-cam-loading').textContent = 'Kamerasiz davom etishingiz mumkin.';
+    camStatus(err.name === 'NotAllowedError' ? 'denied' : err.name === 'NotFoundError' ? 'notFound' : 'other');
   });
 }
 function stopCamera() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
+
+// "Kameradan rasm olish": kamera ishlayotgan bo'lsa suratga oladi, aks holda qayta yoqadi
+function camPrimary() {
+  if (S.userPhoto) { camDelete(); return; }   // yangi surat olish
+  if (camStream && $('camVideo').style.display === 'block') capturePhoto();
+  else initCamera();
+}
+function camDropClick() {
+  if (camStream && $('camVideo').style.display === 'block') capturePhoto();
+  else $('camFile').click();
+}
 function capturePhoto() {
   const v = $('camVideo'), c = $('camCanvas');
   c.width = v.videoWidth || 320; c.height = v.videoHeight || 240;
   c.getContext('2d').drawImage(v, 0, 0);
   S.userPhoto = c.toDataURL('image/jpeg', 0.7);
-  v.style.display = 'none'; c.style.display = 'block';
-  $('btn-capture').style.display = 'none';
-  $('btn-retake').style.display = 'flex';
-  $('btn-cam-ok').style.display = 'flex';
+  camMeta = { name: camT('camName') + '.jpg', bytes: Math.round((S.userPhoto.length - 23) * 3 / 4), w: c.width, h: c.height, src: 'camera' };
+  stopCamera();
+  camShowPhoto();
 }
-function retakePhoto() {
-  S.userPhoto = '';
-  $('camCanvas').style.display = 'none';
-  $('camVideo').style.display = 'block';
-  $('btn-capture').style.display = 'flex';
-  $('btn-retake').style.display = 'none';
-  $('btn-cam-ok').style.display = 'none';
+
+// Fayldan rasm: turi va hajmi tekshiriladi, kamera surati bilan bir xil o'lchamga keltiriladi
+function camHandleFile(file) {
+  if (!file) return;
+  if (!CAM_TYPES.includes(file.type)) { toast(camT('errType'), 'var(--red)'); return; }
+  if (file.size > CAM_MAX_BYTES) { toast(camT('errSize'), 'var(--red)'); return; }
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 640 / Math.max(w, h));
+    const c = $('camCanvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // shaffof PNG qora bo'lib qolmasin
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    S.userPhoto = c.toDataURL('image/jpeg', 0.7);
+    camMeta = { name: file.name, bytes: file.size, w, h, src: 'file' };
+    stopCamera();
+    camShowPhoto();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(camT('errRead'), 'var(--red)'); };
+  img.src = url;
+}
+
+function camFmtBytes(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function camShowPhoto() {
+  $('camThumb').src = S.userPhoto;
+  const m = camMeta || { name: camT('camName') + '.jpg', bytes: Math.round((S.userPhoto.length - 23) * 3 / 4), w: 0, h: 0 };
+  $('camName').textContent = m.name;
+  $('camMeta').textContent = camFmtBytes(m.bytes) + (m.w ? ' • ' + m.w + ' × ' + m.h : '');
+  camStatus('');
+  camRender();
+}
+function camReplace() {
+  if (camMeta && camMeta.src === 'file') { $('camFile').click(); return; }
+  camDelete();
+}
+function retakePhoto() { camDelete(); }
+function camDelete() {
+  S.userPhoto = ''; camMeta = null;
+  $('camThumb').removeAttribute('src');
+  initCamera();
 }
 
 // ===== YO'NALISH RO'YXATI (TO'LIQ TANLANISH) =====
