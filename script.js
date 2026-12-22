@@ -2026,7 +2026,6 @@ function renderDash() {
       });
     }
   });
-  updateAdminBell();
 }
 
 function renderResults() {
@@ -2056,7 +2055,6 @@ function renderResults() {
   const fPassed = rs.filter(r => r.passed).length;
   const fAvg = rs.length ? Math.round(rs.reduce((x, r) => x + r.pct, 0) / rs.length) : 0;
   const fSusp = rs.filter(r => violationSummary(r).level === 'red').length;
-  updateAdminBell();
 
   $('adminContent').innerHTML = `
     <div class="a-chips">
@@ -4211,21 +4209,6 @@ const ADMIN_SUBS = {
   phase2: "2-bosqich konvertlari va savollari",
   report: "Imtihon kunlari bo'yicha Word hisobot"
 };
-
-// Qo'ng'iroqcha: shubhali (qizil) natijalar soni
-function updateAdminBell() {
-  const dot = $('adminBellDot'); if (!dot) return;
-  let n = 0;
-  try { n = (S.results || []).filter(r => violationSummary(r).level === 'red').length; } catch (e) { n = 0; }
-  dot.textContent = n > 99 ? '99+' : String(n);
-  dot.style.display = n ? 'flex' : 'none';
-  const b = $('adminBell'); if (b) b.title = n ? `${n} ta shubhali natija` : "Shubhali natija yo'q";
-}
-function adminBellClick() {
-  S.filterDir = ''; S.filterDept = ''; S.filterStatus = ''; S.resultsSort = '';
-  S.filterViol = 'red'; S.rPage = 1;
-  adminTab('results');
-}
 
 function toggleAdminProfileMenu(e) {
   e.stopPropagation();
