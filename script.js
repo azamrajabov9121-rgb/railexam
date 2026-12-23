@@ -204,6 +204,72 @@ function empDisplayId(jshir) {
   return String(100000 + (h % 900000));
 }
 
+// ===== XODIM URINISHLARI =====
+// Xodim ID — odamning doimiy raqami (JSHSHIR'dan). Imtihon raqami — har bir urinishning
+// bazadagi o'z raqami. Urinish tartibi xodimning barcha natijalari sanasi bo'yicha hisoblanadi.
+function personKey(r) {
+  const j = String(r.jshir || '').replace(/\D/g, '');
+  return j ? 'j:' + j : 'n:' + String(r.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+const resTime = r => (r.iso && Date.parse(r.iso)) || (r.id > 1e12 ? r.id : 0);
+let _attCache = { src: null, len: -1, map: null };
+function attemptsIndex() {
+  const rs = S.results || [];
+  if (_attCache.src === rs && _attCache.len === rs.length && _attCache.map) return _attCache.map;
+  const groups = new Map();
+  rs.forEach(r => { const k = personKey(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  const map = new Map();
+  groups.forEach(list => {
+    list.sort((a, b) => resTime(a) - resTime(b) || a.id - b.id);
+    const last = list[list.length - 1];
+    list.forEach((r, i) => map.set(r.id, { n: i + 1, of: list.length, list, prev: list[i - 1] || null, last }));
+  });
+  _attCache = { src: rs, len: rs.length, map };
+  return map;
+}
+function attemptOf(r) { return attemptsIndex().get(r.id) || { n: 1, of: 1, list: [r], prev: null, last: r }; }
+// Bazadagi natija raqami (yangi, hali bazadan qayta o'qilmagan natijada raqam yo'q)
+function examNo(r) { return r && r.id && r.id < 1e11 ? String(r.id).padStart(5, '0') : null; }
+function attemptBadge(r) {
+  const a = attemptOf(r);
+  if (a.of < 2) return '';
+  const re = a.n > 1;
+  const tip = re ? `Qayta topshirish: ${a.n}-urinish (jami ${a.of} ta). Oldingisi: ${a.prev.pct}% — ${a.prev.passed ? "o'tgan" : 'yiqilgan'}` : `Birinchi urinish (jami ${a.of} ta)`;
+  return `<button type="button" class="att-badge${re ? ' re' : ''}" title="${tip}" onclick="event.stopPropagation();showEmpHistory(${r.id})">${icon('refresh', 11)}${a.n}/${a.of}</button>`;
+}
+function showEmpHistory(id) {
+  const r = S.results.find(x => x.id === id); if (!r) return;
+  const a = attemptOf(r), last = a.last;
+  const el = document.createElement('div'); el.className = 'modal-overlay';
+  el.innerHTML = `<div class="modal att-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h3 style="font-family:'Syne',sans-serif;font-weight:700;">${icon('users', 18)} Xodim urinishlari</h3>
+      <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;">${icon('x', 18)}</button>
+    </div>
+    <div class="att-head">
+      ${last.photo ? `<img src="${last.photo}" alt="">` : `<div class="att-av">${escHtml((last.name || '?')[0])}</div>`}
+      <div style="min-width:0;">
+        <div style="font-weight:700;font-size:15px;">${escHtml(last.name || '—')}</div>
+        <div style="color:var(--text3);font-size:12px;">Xodim ID: <b class="att-id">${empDisplayId(last.jshir)}</b> · JSHSHIR: ${escHtml(last.jshir || '—')}</div>
+        <div style="color:var(--text3);font-size:12px;">${escHtml(last.pos || '—')} · Tel: ${escHtml(last.phone || '—')}</div>
+      </div>
+      <div class="att-final ${last.passed ? 'ok' : 'bad'}"><span>Yakuniy holat</span><b>${last.passed ? "O'tdi" : 'Yiqildi'}</b><em>oxirgi urinish: ${last.pct}%</em></div>
+    </div>
+    <div class="att-list">${a.list.map((x, i) => `
+      <div class="att-row${x.id === id ? ' cur' : ''}" onclick="this.closest('.modal-overlay').remove();showDetail(${x.id})" title="Batafsil">
+        <span class="att-n">${i + 1}</span>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;">${i + 1}-urinish ${examNo(x) ? `<span class="att-no">Imtihon № ${examNo(x)}</span>` : ''}</div>
+          <div style="color:var(--text3);font-size:11.5px;">${escHtml(x.date || '—')} · ${escHtml(x.dir || '—')}</div>
+        </div>
+        <span class="badge ${x.passed ? 'badge-green' : 'badge-red'}">${x.pct}% · ${x.passed ? "O'tdi" : 'Yiqildi'}</span>
+      </div>`).join('')}
+    </div>
+  </div>`;
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  document.body.appendChild(el);
+}
+
 // Yo'nalish (dir) bo'yicha uning ota-xo'jaligini topadi
 // 2-bosqich (kanvertli og'zaki imtihon) faqat shu xo'jaliklarning barcha yo'nalishlari
 // uchun o'tkaziladi. Qolgan xo'jaliklarda imtihon bitta bosqichdan — testdan iborat.
@@ -2154,8 +2220,9 @@ function renderDash() {
     const cls = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
     return `<span class="a-delta ${cls}">${d > 0 ? icon('trendUp', 12) : d < 0 ? icon('trendDown', 12) : ''}${d > 0 ? '+' : ''}${d}${unit || '%'}</span><span>oldingi 30 kunga nisbatan</span>`;
   };
+  const people = new Set(rs.map(personKey)).size;
   const kpis = [
-    { ic: 'fileText', l: 'Jami imtihonlar', v: total, sub: '', c: '#1685FF', args: "''", foot: delta(cnt(cur), cnt(prev)) },
+    { ic: 'fileText', l: 'Jami imtihonlar', v: total, sub: total ? people + ' xodim' : '', c: '#1685FF', args: "''", foot: delta(cnt(cur), cnt(prev)) },
     { ic: 'checkCircle', l: "O'tdi", v: passed, sub: pctOf(passed) + '%', c: '#10D99A', args: "'passed'", foot: delta(cnt(cur, r => r.passed), cnt(prev, r => r.passed)) },
     { ic: 'xCircle', l: 'Yiqildi', v: failed, sub: pctOf(failed) + '%', c: '#FF5265', args: "'failed'", foot: delta(cnt(cur, r => !r.passed), cnt(prev, r => !r.passed)) },
     { ic: 'target', bic: 'chart', l: "O'rtacha ball", v: avg + '%', sub: '', c: '#22C6E8', args: "'', 'pct-desc'", foot: delta(avgOf(cur), avgOf(prev), ' ball') }
@@ -2300,6 +2367,8 @@ function renderResults() {
   if (S.filterStatus === 'failed') rs = rs.filter(r => !r.passed);
   if (S.resultsSort === 'pct-desc') rs.sort((a, b) => b.pct - a.pct || b.correct - a.correct);
   if (S.resultsSort === 'pct-asc') rs.sort((a, b) => a.pct - b.pct || a.correct - b.correct);
+  if (S.filterAtt === 'last') rs = rs.filter(r => attemptOf(r).last === r);
+  if (S.filterAtt === 'retake') rs = rs.filter(r => attemptOf(r).n > 1);
   if (S.filterViol) rs = rs.filter(r => {
     const level = violationSummary(r).level;
     return S.filterViol === 'red' ? level === 'red' : S.filterViol === 'any' ? level !== 'green' : level === 'green';
@@ -2309,7 +2378,7 @@ function renderResults() {
   const dirs = [...new Set(S.results.map(r => r.dir))].filter(d => d);
 
   // Filtr o'zgarsa birinchi sahifaga qaytiladi
-  const sig = [S.filterDir, S.filterDept, S.filterStatus, S.filterViol, S.resultsSort].join('|');
+  const sig = [S.filterDir, S.filterDept, S.filterStatus, S.filterViol, S.filterAtt, S.resultsSort].join('|');
   if (sig !== S.rSig) { S.rSig = sig; S.rPage = 1; }
   const PER = 50, pages = Math.max(1, Math.ceil(rs.length / PER));
   S.rPage = Math.min(Math.max(1, S.rPage || 1), pages);
@@ -2317,6 +2386,8 @@ function renderResults() {
   const fPassed = rs.filter(r => r.passed).length;
   const fAvg = rs.length ? Math.round(rs.reduce((x, r) => x + r.pct, 0) / rs.length) : 0;
   const fSusp = rs.filter(r => violationSummary(r).level === 'red').length;
+  const fPeople = new Set(rs.map(personKey)).size;
+  const fRetake = rs.filter(r => attemptOf(r).n > 1).length;
 
   $('adminContent').innerHTML = `
     <div class="a-chips">
@@ -2325,6 +2396,7 @@ function renderResults() {
       ${aChip('xCircle', '#FF5265', rs.length - fPassed, 'Yiqildi')}
       ${aChip('target', '#22C6E8', fAvg + '%', "O'rtacha ball")}
       ${aChip('alert', '#D8AE48', fSusp, 'Shubhali')}
+      ${aChip('users', '#36A3FF', fPeople, `Xodim · ${fRetake} ta qayta topshirish`)}
     </div>
     <div class="card" style="margin-bottom:13px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:11px;">
@@ -2351,26 +2423,31 @@ function renderResults() {
           <option value="any" ${S.filterViol === 'any' ? 'selected' : ''}>Har qanday</option>
           <option value="clean" ${S.filterViol === 'clean' ? 'selected' : ''}>Toza</option>
         </select>
+        <select class="filter-inp" onchange="S.filterAtt=this.value;renderResults()">
+          <option value="">— Urinish —</option>
+          <option value="last" ${S.filterAtt === 'last' ? 'selected' : ''}>Har xodimning oxirgisi</option>
+          <option value="retake" ${S.filterAtt === 'retake' ? 'selected' : ''}>Qayta topshirganlar</option>
+        </select>
         <select class="filter-inp" onchange="S.resultsSort=this.value;renderResults()">
           <option value="">Tartib: sana bo'yicha</option>
           <option value="pct-desc" ${S.resultsSort === 'pct-desc' ? 'selected' : ''}>Ball: yuqoridan pastga</option>
           <option value="pct-asc" ${S.resultsSort === 'pct-asc' ? 'selected' : ''}>Ball: pastdan yuqoriga</option>
         </select>
-        <button class="btn btn-secondary btn-sm" onclick="S.filterDir='';S.filterDept='';S.filterStatus='';S.filterViol='';S.resultsSort='';renderResults()">${icon('x',18)}</button>
+        <button class="btn btn-secondary btn-sm" onclick="S.filterDir='';S.filterDept='';S.filterStatus='';S.filterViol='';S.filterAtt='';S.resultsSort='';renderResults()">${icon('x',18)}</button>
       </div>
     </div>
     ${rs.length === 0 ? `<div class="card" style="text-align:center;padding:44px;"><div style="font-size:44px;margin-bottom:11px;">${icon('inbox',44)}</div><p style="color:var(--text3);">Natijalar topilmadi</p></div>` : `
     <div class="a-res-table" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;scroll-margin-top:84px;">
       <div style="overflow:auto;max-height:calc(100vh - 170px);">
-        <table class="tbl"><thead><tr><th>#</th><th>F.I.Sh</th><th style="color:var(--blue-light);white-space:nowrap;">${icon('idcard')} ID</th><th>JSHSHIR</th><th>Lavozim</th><th>Yo'nalish</th><th>Ball</th><th>Holat</th><th>Qoidabuzarlik</th><th>Sana</th><th></th></tr></thead>
+        <table class="tbl"><thead><tr><th>#</th><th>F.I.Sh</th><th style="color:var(--blue-light);white-space:nowrap;">${icon('idcard')} Xodim ID</th><th>JSHSHIR</th><th>Lavozim</th><th>Yo'nalish</th><th>Ball</th><th>Holat</th><th>Qoidabuzarlik</th><th>Sana</th><th></th></tr></thead>
         <tbody>${rsPage.map((r, i) => {
     const empId = empDisplayId(r.jshir);
     return `<tr>
           <td style="color:var(--text3);">${off + i + 1}</td>
           <td><div style="display:flex;align-items:center;gap:7px;">
             ${r.photo ? `<img src="${r.photo}" onclick="showPhotoModal('${r.photo}','${(r.name || '').replace(/'/g, '\\&apos;')}')" style="width:30px;height:30px;border-radius:50%;object-fit:cover;cursor:pointer;border:2px solid var(--blue-light);transition:transform .2s,box-shadow .2s;" onmouseover="this.style.transform='scale(1.15)';this.style.boxShadow='0 0 10px rgba(96,165,250,.7)'" onmouseout="this.style.transform='scale(1)';this.style.boxShadow='none'">` : `<div style="width:30px;height:30px;border-radius:50%;background:#1e4d8c;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;" onclick="showPhotoModal('','${(r.name || '').replace(/'/g, '\\&apos;')}')"><span>${r.name?.[0] || '?'}</span></div>`}
-            <span style="font-weight:500;">${r.name || '—'}</span></div></td>
-          <td><span style="font-family:monospace;font-size:12px;font-weight:700;color:var(--blue-light);background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.25);border-radius:6px;padding:2px 8px;letter-spacing:1px;">${empId}</span></td>
+            <span style="font-weight:500;">${r.name || '—'}</span>${attemptBadge(r)}</div></td>
+          <td><span style="font-family:monospace;font-size:12px;font-weight:700;color:var(--blue-light);background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.25);border-radius:6px;padding:2px 8px;letter-spacing:1px;">${empId}</span>${examNo(r) ? `<div class="att-no" title="Shu imtihonning raqami">Imtihon № ${examNo(r)}</div>` : ''}</td>
           <td style="color:var(--text3);font-size:11px;">${r.jshir || '—'}</td>
           <td style="color:var(--text2);">${r.pos || '—'}</td>
           <td><span style="font-size:11px;background:rgba(30,111,192,.1);color:var(--blue-light);padding:2px 7px;border-radius:5px;">${r.dir || '—'}</span></td>
@@ -2484,7 +2561,7 @@ function renderPhase2Results() {
       // Already graded
       return `<tr>
               <td style="color:var(--text3);">${i + 1}</td>
-              <td><span style="font-weight:600;color:var(--text);">${r.name || '—'}</span></td>
+              <td><span style="font-weight:600;color:var(--text);">${r.name || '—'}</span>${attemptBadge(r)}</td>
               <td><span style="font-family:monospace;font-size:12px;font-weight:700;color:var(--blue-light);background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.25);border-radius:6px;padding:2px 8px;letter-spacing:1px;">${empId}</span></td>
               <td style="color:var(--text3);font-size:11px;">${r.jshir || '—'}</td>
               <td>${p2.envelope ? `<span class="badge" style="background:rgba(96,165,250,.15);color:#60a5fa;border:1px solid rgba(96,165,250,.3);">№${p2.envelope}</span>` : '—'}</td>
@@ -2755,6 +2832,7 @@ async function showDetail(id) {
       <div><div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;">${r.name}</div>
       <div style="color:var(--text2);font-size:13px;">${r.pos}</div>
       <div style="font-size:12px;color:var(--text3);">JSHSHIR: ${r.jshir || '—'} | Tel: ${r.phone}</div>
+      <div style="font-size:12px;color:var(--text3);">Xodim ID: <b style="color:var(--blue-light);">${empDisplayId(r.jshir)}</b>${examNo(r) ? ` | Imtihon № ${examNo(r)}` : ''}${attemptOf(r).of > 1 ? ` | <a href="#" onclick="event.preventDefault();this.closest('.modal-overlay').remove();showEmpHistory(${r.id})" style="color:var(--blue-light);">${attemptOf(r).n}-urinish (jami ${attemptOf(r).of}) — tarix</a>` : ''}</div>
       <span class="badge ${r.passed ? 'badge-green' : 'badge-red'}" style="margin-top:5px;">${r.pct}% · ${r.passed ? "O'tdi" : 'Yiqildi'}</span></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:13px;">
@@ -2880,7 +2958,7 @@ body{font-family:Arial,sans-serif;font-size:10px;color:#111827;background:#fff;p
   </div>
   <div style="text-align:right;font-size:8.5px;color:#6b7280;">
     <div style="font-weight:700;font-size:10.5px;color:#1e3a8a;">IMTIHON NATIJASI</div>
-    <div>Sana: ${r.date}</div><div>ID: ${empDisplayId(r.jshir)}</div>
+    <div>Sana: ${r.date}</div><div>Xodim ID: ${empDisplayId(r.jshir)}</div>${examNo(r) ? `<div>Imtihon №: ${examNo(r)}</div>` : ''}${!opts.examinee && attemptOf(r).of > 1 ? `<div>Urinish: ${attemptOf(r).n}-chi (jami ${attemptOf(r).of})</div>` : ''}
   </div>
 </div>
 <div class="info">
@@ -3470,13 +3548,14 @@ function exportCSV() {
   if (!S.results.length) { toast('Natijalar yo\'q!', 'var(--amber)'); return; }
   const levelText = { green: 'Toza', amber: 'Ogohlantirish', red: 'Shubhali' };
   const NA = "ma'lum emas";
-  const head = ['#', 'F.I.Sh', 'JSHSHIR', 'Lavozim', "Yo'nalish", "To'g'ri", "Noto'g'ri", 'Jami', 'Foiz', 'Natija', 'Chiqishlar', 'Qisqa (<2s)', 'Tashqarida jami', 'Eng uzun chiqish', "To'liq ekrandan chiqish", 'Taqiqlangan urinish', 'Shubhali holat', 'Ikkinchi monitor', 'Qoidabuzarlik darajasi', 'Davomiylik', 'Sana'];
+  const head = ['#', 'F.I.Sh', 'Xodim ID', 'Imtihon №', 'Urinish', 'JSHSHIR', 'Lavozim', "Yo'nalish", "To'g'ri", "Noto'g'ri", 'Jami', 'Foiz', 'Natija', 'Chiqishlar', 'Qisqa (<2s)', 'Tashqarida jami', 'Eng uzun chiqish', "To'liq ekrandan chiqish", 'Taqiqlangan urinish', 'Shubhali holat', 'Ikkinchi monitor', 'Qoidabuzarlik darajasi', 'Davomiylik', 'Sana'];
   const num = v => { const n = Number(v); return v === '' || v === null || v === undefined || isNaN(n) ? (v ?? '') : n; };
   const rows = [head, ...S.results.map((r, i) => {
     const vs = violationSummary(r);
     const L = vs.legacy;
     const dur = Number(r.duration) || 0;
-    return [i + 1, String(r.name || '').replace(/\s+/g, ' ').trim(), String(r.jshir || ''), String(r.pos || '').replace(/\s+/g, ' ').trim(), r.dir || '',
+    const at = attemptOf(r);
+    return [i + 1, String(r.name || '').replace(/\s+/g, ' ').trim(), empDisplayId(r.jshir), examNo(r) || '', at.of > 1 ? `${at.n} / ${at.of}` : '1', String(r.jshir || ''), String(r.pos || '').replace(/\s+/g, ' ').trim(), r.dir || '',
       num(r.correct), num(r.wrong), num(r.total), { v: (Number(r.pct) || 0) / 100, s: 2 },
       { v: r.passed ? "O'tdi" : 'Yiqildi', s: r.passed ? 3 : 4 },
       vs.away, L ? NA : vs.short, L ? NA : fmtSec(vs.awaySec), L ? NA : fmtSec(vs.longest), L ? NA : vs.fs, L ? NA : vs.blocked, L ? NA : (vs.suspicious || 0),
@@ -3484,7 +3563,7 @@ function exportCSV() {
       { v: levelText[vs.level], s: vs.level === 'red' ? 4 : 0 },
       Math.floor(dur / 60) + 'm ' + (dur % 60) + 's', r.date || ''];
   })];
-  const widths = [5, 34, 17, 40, 40, 8, 10, 7, 8, 10, 11, 11, 15, 16, 16, 14, 13, 13, 18, 12, 19];
+  const widths = [5, 34, 11, 11, 9, 17, 40, 40, 8, 10, 7, 8, 10, 11, 11, 15, 16, 16, 14, 13, 13, 18, 12, 19];
   const bytes = buildXlsx(rows, widths, 'Natijalar');
   const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);

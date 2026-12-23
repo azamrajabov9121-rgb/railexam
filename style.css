@@ -2240,3 +2240,28 @@ body.admin-mode .btn:focus-visible, body.admin-mode .a-seg button:focus-visible,
   body.admin-mode .a-top-photo { right: 170px; width: min(400px, 44%); }
 }
 @media (max-width: 760px) { body.admin-mode .a-top-photo { opacity: .4; } }
+
+/* ===== XODIM URINISHLARI (Xodim ID / Imtihon № / urinish tarixi) ===== */
+.att-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 20px; font: 700 10.5px/1.6 'Inter', system-ui, sans-serif; color: #91A6C2; background: rgba(145,166,194,.10); border: 1px solid rgba(145,166,194,.28); cursor: pointer; white-space: nowrap; vertical-align: middle; }
+.att-badge.re { color: #D8AE48; background: rgba(216,174,72,.10); border-color: rgba(216,174,72,.35); }
+.att-badge:hover { filter: brightness(1.2); }
+.att-badge .ic { width: 11px; height: 11px; }
+.att-no { font-size: 10.5px; color: var(--text3); margin-top: 4px; white-space: nowrap; font-family: 'Inter', system-ui, sans-serif; letter-spacing: 0; font-weight: 500; }
+.att-modal { max-width: 620px; width: 92%; max-height: 88vh; overflow-y: auto; }
+.att-head { display: flex; gap: 12px; align-items: center; padding: 13px; background: var(--surface2); border-radius: 11px; margin-bottom: 12px; flex-wrap: wrap; }
+.att-head img, .att-av { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.att-av { background: #1e4d8c; display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 700; }
+.att-id { color: var(--blue-light); font-family: monospace; letter-spacing: 1px; }
+.att-final { margin-left: auto; text-align: right; padding: 7px 12px; border-radius: 10px; border: 1px solid; display: flex; flex-direction: column; }
+.att-final span { font-size: 10.5px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; }
+.att-final b { font-size: 16px; }
+.att-final em { font-style: normal; font-size: 11px; color: var(--text3); }
+.att-final.ok { border-color: rgba(16,217,154,.35); background: rgba(16,217,154,.07); } .att-final.ok b { color: var(--green); }
+.att-final.bad { border-color: rgba(255,82,101,.35); background: rgba(255,82,101,.07); } .att-final.bad b { color: var(--red); }
+.att-list { display: flex; flex-direction: column; gap: 7px; }
+.att-row { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
+.att-row:hover { border-color: rgba(54,163,255,.45); background: rgba(22,133,255,.05); }
+.att-row.cur { border-color: rgba(54,163,255,.6); background: rgba(22,133,255,.08); }
+.att-n { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: rgba(22,133,255,.14); color: var(--blue-light); flex-shrink: 0; }
+.att-row .att-no { display: inline; margin-left: 6px; }
+@media (max-width: 560px) { .att-final { margin-left: 0; width: 100%; text-align: left; } .att-row { flex-wrap: wrap; } }
